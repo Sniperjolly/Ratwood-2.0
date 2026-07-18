@@ -100,10 +100,6 @@
 					neck = /obj/item/clothing/neck/roguetown/psicross/eora
 				if(/datum/patron/divine/xylix)
 					neck = /obj/item/clothing/neck/roguetown/psicross/xylix
-				if(/datum/patron/inhumen/matthios, /datum/patron/inhumen/zizo, /datum/patron/inhumen/baotha, /datum/patron/inhumen/graggar)
-					neck = /obj/item/clothing/neck/roguetown/psicross/wood
-				if(/datum/patron/old_god, /datum/patron/divine/undivided)
-					neck = /obj/item/clothing/neck/roguetown/psicross/wood
 				else
 					neck = /obj/item/clothing/neck/roguetown/psicross/wood
 		if("Mystagogue")
@@ -137,10 +133,6 @@
 					neck = /obj/item/clothing/neck/roguetown/psicross/eora
 				if(/datum/patron/divine/xylix)
 					neck = /obj/item/clothing/neck/roguetown/psicross/xylix
-				if(/datum/patron/inhumen/matthios, /datum/patron/inhumen/zizo, /datum/patron/inhumen/baotha, /datum/patron/inhumen/graggar)
-					neck = /obj/item/clothing/neck/roguetown/psicross/wood
-				if(/datum/patron/old_god, /datum/patron/divine/undivided)
-					neck = /obj/item/clothing/neck/roguetown/psicross/wood
 				else
 					neck = /obj/item/clothing/neck/roguetown/psicross/wood
 
