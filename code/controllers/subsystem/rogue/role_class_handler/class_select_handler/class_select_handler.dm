@@ -81,7 +81,7 @@
 
 /datum/class_select_handler/Destroy()
 	if(register_id)
-		SSrole_class_handler.remove_class_register_listener(register_id, linked_client.mob)
+		SSrole_class_handler.remove_class_register_listener(register_id, linked_client?.mob)
 	ForceCloseMenus() // force menus closed
 	// Cleanup anything holding references, aka these lists holding refs to class datums and the other two
 	linked_client = null
@@ -163,6 +163,8 @@
 	if(!rolled_classes.len)
 		linked_client.mob.returntolobby()
 		message_admins("CLASS_SELECT_HANDLER HAD PERSON WITH 0 CLASS SELECT OPTIONS. THIS IS REALLY BAD! RETURNED THEM TO LOBBY")
+		qdel(src)
+		return FALSE
 
 	if(rolled_classes.len == 1)
 		SSrole_class_handler.finish_class_handler(linked_client.mob, pick(rolled_classes), src, plus_power, special_selected)

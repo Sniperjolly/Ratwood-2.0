@@ -21,7 +21,7 @@
 	time = 8 SECONDS
 	surgery_flags = SURGERY_BLOODY | SURGERY_INCISED | SURGERY_CLAMPED | SURGERY_RETRACTED | SURGERY_BROKEN
 	surgery_flags_blocked = SURGERY_CONSTRUCT
-	skill_min = SKILL_LEVEL_JOURNEYMAN
+	skill_min = SKILL_LEVEL_EXPERT
 	preop_sound = 'sound/surgery/organ2.ogg'
 	success_sound = 'sound/surgery/organ1.ogg'
 	possible_locs = list(BODY_ZONE_CHEST)
@@ -30,6 +30,9 @@
 	. = ..()
 	if(target.stat == DEAD)
 		to_chat(user, "They're dead!")
+		return FALSE
+	if(HAS_TRAIT(target, TRAIT_LUX_FREAK))
+		to_chat(user, "Their lux moves and resists being cut!")
 		return FALSE
 
 /datum/surgery_step/extract_lux/preop(mob/user, mob/living/target, target_zone, obj/item/tool, datum/intent/intent)

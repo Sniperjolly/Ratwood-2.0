@@ -46,7 +46,7 @@
 		return
 
 	// Check if we have enough blood to maintain disguise
-	if(source.bloodpool < disguise_upkeep)
+	if(source.get_bloodpool() < disguise_upkeep)
 		to_chat(source, span_warning("My disguise fails as I run out of blood!"))
 		remove_disguise(source)
 		return
@@ -62,23 +62,28 @@
 		to_chat(H, span_warning("I must wait before transforming again."))
 		return FALSE
 
-	if(H.bloodpool < min_bloodpool)
+	if(H.get_bloodpool() < min_bloodpool)
 		to_chat(H, span_warning("I don't have enough blood to maintain a disguise."))
 		return FALSE
 
 	disguised = TRUE
 	COOLDOWN_START(src, transform_cooldown, 5 SECONDS)
 
-	// Restore human appearance
-	H.skin_tone = cache_skin
+	restore_original_appearance(H)
+
+	to_chat(H, span_notice("I assume a mortal guise."))
+	return TRUE
+
+// Restore human appearance
+/datum/component/vampire_disguise/proc/restore_original_appearance(mob/living/carbon/human/H)
+	H.set_skin_tone(cache_skin)
 	if(islist(cache_hair))
 		H.set_hair_color(
 			cache_hair["hair_color"],
 			cache_hair["natural_gradient"],
 			cache_hair["natural_color"],
 			cache_hair["hair_dye_gradient"],
-			cache_hair["hair_dye_color"],
-			FALSE
+			cache_hair["hair_dye_color"]
 		)
 	if(islist(cache_facial))
 		H.set_facial_hair_color(
@@ -86,8 +91,7 @@
 			cache_facial["natural_gradient"],
 			cache_facial["natural_color"],
 			cache_facial["hair_dye_gradient"],
-			cache_facial["hair_dye_color"],
-			FALSE
+			cache_facial["hair_dye_color"]
 		)
 
 	var/obj/item/organ/ears/ears = H.getorganslot(ORGAN_SLOT_EARS)
@@ -95,10 +99,8 @@
 	var/obj/item/organ/breasts/breasts = H.getorganslot(ORGAN_SLOT_BREASTS)
 	breasts?.accessory_colors = cache_boobs
 
-	H.set_eye_color(cache_eyes["eye_color"], cache_eyes["second_color"], TRUE)
-
-	to_chat(H, span_notice("I assume a mortal guise."))
-	return TRUE
+	if(islist(cache_eyes))
+		H.set_eye_color(cache_eyes["eye_color"], cache_eyes["second_color"])
 
 /datum/component/vampire_disguise/proc/remove_disguise(mob/living/carbon/human/H)
 	if(!disguised)
@@ -107,19 +109,22 @@
 	disguised = FALSE
 	COOLDOWN_START(src, transform_cooldown, 5 SECONDS)
 
+	apply_true_look(H)
+
+	to_chat(H, span_warning("My true nature is revealed!"))
+	return TRUE
+
+/datum/component/vampire_disguise/proc/apply_true_look(mob/living/carbon/human/H)
 	// Apply vampire appearance - get it from clan
 	if(H.clan && istype(H.clan, /datum/clan))
 		var/datum/clan/vclan = H.clan
 		vclan.apply_vampire_look(H)
 
-	to_chat(H, span_warning("My true nature is revealed!"))
-	return TRUE
-
 /datum/component/vampire_disguise/proc/force_undisguise(mob/living/carbon/human/H)
 	if(!disguised || (H.get_vampire_generation() >= GENERATION_METHUSELAH))
 		return FALSE
 
-	H.visible_message("<font color='white'>[H]'s curse manifests!</font>", ignored_mobs = list(H))
+	H.visible_message(span_silver("[H]'s curse manifests!"), ignored_mobs = list(H))
 	remove_disguise(H)
 	to_chat(H, span_danger("My disguise is forcibly broken!"))
 	return TRUE
@@ -137,9 +142,8 @@
 	original_ear_accessory_colors = ears?.accessory_colors
 	return ..()
 
-/datum/component/vampire_disguise/nosferatu/apply_disguise(mob/living/carbon/human/H)
+/datum/component/vampire_disguise/nosferatu/restore_original_appearance(mob/living/carbon/human/H)
 	var/obj/item/organ/ears/ears = H.getorganslot(ORGAN_SLOT_EARS)
-	ears?.set_accessory_type(original_ear_accessory_type)
-	ears?.accessory_colors = original_ear_accessory_colors
+	ears?.set_accessory_type(original_ear_accessory_type, original_ear_accessory_colors)
 	return ..()
 

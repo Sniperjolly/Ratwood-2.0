@@ -37,7 +37,7 @@
 	name = "Gorget"
 	cost = 20
 	contains = list(/obj/item/clothing/neck/roguetown/gorget)
-	
+
 /datum/supply_pack/rogue/Pioneer/steelgorget
 	name = "Steel Gorget"
 	cost = 30
@@ -110,7 +110,15 @@
 	cost = 25
 	contains = list(/obj/item/rogueweapon/stoneaxe/woodcut/pick)
 
-/datum/supply_pack/rogue/Pioneer/
+/datum/supply_pack/rogue/Pioneer/saperka
+	name = "Saperka"
+	cost = 30
+	contains = list(/obj/item/rogueweapon/shovel/saperka)
+
+/datum/supply_pack/rogue/Pioneer/dolabra
+	name = "Eleonora"
+	cost = 150
+	contains = list(/obj/item/rogueweapon/pick/woodcutter/dolabra/pioneer)
 
 //Tools of the trade.
 
@@ -130,10 +138,9 @@
 	contains = list(/obj/item/rogueweapon/tongs)
 
 /datum/supply_pack/rogue/Pioneer/chiselset
-
 	name = "Chisel and Hammer"
 	cost = 20
-	contains = list(/obj/item/rogueweapon/chisel/assembly/hammer)
+	contains = list(/obj/item/rogueweapon/chisel/assembly)
 
 /datum/supply_pack/rogue/Pioneer/handsaw
 	name = "Handsaw"
@@ -142,14 +149,24 @@
 
 /datum/supply_pack/rogue/Pioneer/linker
 	name = "Artificer's Wrench"
-	cost = 20 
+	cost = 20
 	contains = list(/obj/item/contraption/linker)
+
+/datum/supply_pack/rogue/Pioneer/polishing_cream
+	name = "Polishing Cream"
+	cost = 50
+	contains = list(/obj/item/polishing_cream)
+
+/datum/supply_pack/rogue/Pioneer/armor_brush
+	name = "Armor Brush"
+	cost = 50
+	contains = list(/obj/item/armor_brush)
 
 /datum/supply_pack/rogue/Pioneer/Sarrows
 	name = "Steel Bodkin Arrow"
 	cost = 3
 	contains = list(/obj/item/ammo_casing/caseless/rogue/arrow/steel)
-	
+
 /datum/supply_pack/rogue/Pioneer/pyroarrows // Engineering arrows... they can have them...
 	name = "Pyroclastic Arrow"
 	cost = 3
@@ -162,7 +179,7 @@
 
 /datum/supply_pack/rogue/Pioneer/cogs
 	name = "Cogs"
-	cost = 20
+	cost = 10
 	contains = list(/obj/item/roguegear/bronze = 2)
 
 /datum/supply_pack/rogue/Pioneer/bmbstrap
@@ -215,7 +232,7 @@
 
 /datum/supply_pack/rogue/Pioneer/blackpowder_stick
 	name = "Blackpowder stick"
-	cost = 100//From 35. Why was this 35? OOOUGH.
+	cost = 55//From 35. Why was this 35? OOOUGH.
 	contains = list(/obj/item/tntstick)
 
 //WMDs, but for bombard and smokepowder stuff. Zezuz Pyst!!!
@@ -223,68 +240,68 @@
 //Not even bringing up the other costs.
 /datum/supply_pack/rogue/Pioneer/bombard_frame
 	name = "Bombard frame"
-	cost = 250
+	cost = 100
 	contains = list(/obj/item/bombard_frame)
 
 /datum/supply_pack/rogue/Pioneer/bombard_barrel
 	name = "Bombard barrel"
-	cost = 250
+	cost = 100
 	contains = list(/obj/item/bombard_barrel)
 
 /datum/supply_pack/rogue/Pioneer/bombard_palantir
 	name = "Palantir"
-	cost = 250
+	cost = 50
 	contains = list(/obj/item/rogueweapon/palantir)
 
 /datum/supply_pack/rogue/Pioneer/bombard_sponge
 	name = "Bombard sponge"
-	cost = 150
+	cost = 50
 	contains = list(/obj/item/rogueweapon/woodstaff/quarterstaff/bombard_sponge)
 
 /datum/supply_pack/rogue/Pioneer/smokepowder_flask
 	name = "Smokepowder flask"
-	cost = 100
+	cost = 50
 	contains = list(/obj/item/powderflask)
 
 //WMDs, but shells for the above!!!!
 //Smoke bombard charges.
 /datum/supply_pack/rogue/Pioneer/bombard_charge_smoke
 	name = "Bombard charge (smoke)"
-	cost = 50
+	cost = 20
 	contains = list(/obj/item/cannonball/smoke)
 
 /datum/supply_pack/rogue/Pioneer/bombard_charge_poison
 	name = "Bombard charge (smoke - poison)"
-	cost = 125
+	cost = 60
 	contains = list(/obj/item/cannonball/smoke_poison)
 
 /datum/supply_pack/rogue/Pioneer/bombard_charge_custom
 	name = "Bombard charge (smoke - custom)"
-	cost = 300
+	cost = 65
 	contains = list(/obj/item/cannonball/smoke_custom)
 
 //Dangerous bombard charges.
 /datum/supply_pack/rogue/Pioneer/bombard_charge_canister
 	name = "Bombard charge (canister)"
-	cost = 125
+	cost = 50
 	contains = list(/obj/item/cannonball/canister)
 
 /datum/supply_pack/rogue/Pioneer/bombard_charge_explosive
 	name = "Bombard charge (explosive)"
-	cost = 400
+	cost = 125
 	contains = list(/obj/item/cannonball/explosive)
 
 /datum/supply_pack/rogue/Pioneer/bombard_charge_incendiary
 	name = "Bombard charge (incendiary)"
-	cost = 600
+	cost = 75
 	contains = list(/obj/item/cannonball/incendiary)
 
 //Misc bombard charges.
 /datum/supply_pack/rogue/Pioneer/bombard_charge_flare
 	name = "Bombard charge (flare)"
-	cost = 85
+	cost = 10
 	contains = list(/obj/item/cannonball/flare)
-	
+
 // Ranged Weaponry
 
 /datum/supply_pack/rogue/Pioneer/bow
@@ -328,3 +345,41 @@
 	name = "Quiver of Bolts"
 	cost = 20
 	contains = list(/obj/item/quiver/bolts)
+
+// construction supplies
+
+/datum/supply_pack/rogue/Pioneer/iron
+	name = "Iron bar"
+	cost = 3
+	contains = list(/obj/item/ingot/iron)
+
+/datum/supply_pack/rogue/Pioneer/bronze
+	name = "Bronze bar"
+	cost = 7
+	contains = list(/obj/item/ingot/bronze)
+
+/datum/supply_pack/rogue/Pioneer/rocks
+	name = "A bunch of rocks"
+	cost = 10
+	contains = list(/obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/rock,
+	/obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/stone, /obj/item/natural/rock)
+
+/datum/supply_pack/rogue/Pioneer/logs
+	name = "A bunch of logs"
+	cost = 10
+	contains = list(/obj/item/grown/log/tree, /obj/item/grown/log/tree, /obj/item/grown/log/tree, /obj/item/grown/log/tree, /obj/item/grown/log/tree, /obj/item/grown/log/tree)
+
+/datum/supply_pack/rogue/Pioneer/fibers
+	name = "A bunch of fibers"
+	cost = 10
+	contains = list(/obj/item/natural/bundle/fibers/full, /obj/item/natural/bundle/fibers/full, /obj/item/natural/bundle/fibers/full, /obj/item/natural/bundle/fibers/full)
+
+/datum/supply_pack/rogue/Pioneer/coal
+	name = "A bunch of coal"
+	cost = 10
+	contains = list(/obj/item/rogueore/coal, /obj/item/rogueore/coal, /obj/item/rogueore/coal, /obj/item/rogueore/coal)
+
+/datum/supply_pack/rogue/Pioneer/cart
+	name = "A cart to carry all that"
+	cost = 15
+	contains = list(/obj/structure/handcart)

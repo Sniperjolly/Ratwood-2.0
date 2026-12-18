@@ -25,9 +25,14 @@
 	var/structure_range = 1
 	var/harms_undead = TRUE
 	priest_excluded = TRUE
+	var/pestrian_freaks = FALSE
 
 /obj/effect/proc_holder/spell/invoked/resurrect/start_recharge()
+	var/old_recharge = recharge_time
 	recharge_time = initial(recharge_time) * SSchimeric_tech.get_resurrection_multiplier()
+	// If the spell was fully charged, keep it fully charged after adjusting recharge_time
+	if(charge_counter >= old_recharge && old_recharge > 0)
+		charge_counter = recharge_time
 	. = ..()
 
 /obj/effect/proc_holder/spell/invoked/resurrect/proc/get_current_required_items()
@@ -80,7 +85,7 @@
 			qdel(underworld_spirit)
 			ghost.mind.transfer_to(target, TRUE)
 		target.grab_ghost(force = TRUE)
-		if(!target.check_revive(user))
+		if(!target.check_revive(user, bypass_foreign_brain_check = pestrian_freaks))
 			revert_cast()
 			return FALSE
 		if(target.mob_biotypes & MOB_UNDEAD && harms_undead) //positive energy harms the undead
@@ -91,20 +96,20 @@
 			target.gib()
 			return TRUE
 		target.adjustOxyLoss(-target.getOxyLoss()) //Ye Olde CPR
-		if(!target.revive(full_heal = FALSE))
+		if(!target.revive(full_heal = FALSE, bypass_foreign_brain_check = pestrian_freaks)) // Pestrians get to revive people with foreign brains, flesh abominations are their thing
 			to_chat(user, span_warning("Nothing happens."))
 			revert_cast()
 			return FALSE
 		target.emote("breathgasp")
 		target.Jitter(100)
-		target.update_body()
 		target.visible_message(span_notice("[target] is revived by divine magic!"), span_green("I awake from the void."))
 		if(revive_pq && !HAS_TRAIT(target, TRAIT_IWASREVIVED) && user?.ckey)
 			adjust_playerquality(revive_pq, user.ckey)
 			ADD_TRAIT(target, TRAIT_IWASREVIVED, "[type]")
 		target.mind.remove_antag_datum(/datum/antagonist/zombie)
 		target.remove_status_effect(/datum/status_effect/debuff/rotted_zombie)	//Removes the rotted-zombie debuff if they have it - Failsafe for it.
-		target.apply_status_effect(debuff_type)	//Temp debuff on revive, your stats get hit temporarily. Doubly so if having rotted.
+		if(debuff_type)
+			target.apply_status_effect(debuff_type)	//Temp debuff on revive, your stats get hit temporarily. Doubly so if having rotted.
 		//Due to an increased cost and cooldown, these revival types heal quite a bit.
 		target.apply_status_effect(/datum/status_effect/buff/healing, 14)
 		consume_items(target)
@@ -112,7 +117,7 @@
 	revert_cast()
 	return FALSE
 
-/obj/effect/proc_holder/spell/invoked/resurrect/cast_check(skipcharge = 0,mob/user = usr)
+/obj/effect/proc_holder/spell/invoked/resurrect/cast_check(skipcharge,mob/user = usr)
 	if(!..())
 		to_chat(user, span_warning("The miracle fizzles."))
 		return FALSE
@@ -268,6 +273,9 @@
 /obj/effect/proc_holder/spell/invoked/resurrect/pestra
 	name = "Putrid Revival"
 	desc = "Revive the target by consuming heartblood. Self cast for more information."
+	overlay_icon = 'icons/mob/actions/pestramiracles.dmi'
+	action_icon = 'icons/mob/actions/pestramiracles.dmi'
+	overlay_state = "resurrect"
 	sound = 'sound/magic/slimesquish.ogg'
 	required_items = list(
 		/obj/item/heart_blood_canister/filled = 1,
@@ -276,14 +284,16 @@
 	alt_required_items = list(
 		/obj/item/heart_blood_vial/filled = 2
 	)
-	overlay_icon = 'icons/mob/actions/pestramiracles.dmi'
-	action_icon = 'icons/mob/actions/pestramiracles.dmi'
-	overlay_state = "resurrect"
+	pestrian_freaks = TRUE
+	harms_undead = FALSE   // cough, cough, there is a reason pestrians are looked at with suspicion
 
 /obj/effect/proc_holder/spell/invoked/resurrect/eora
 	//Does heartfelt even exist?
 	name = "Heartfelt Revival"
 	desc = "Revive the target at a cost, cast on yourself to check.<br>The target will get hungry faster for a time."
+	overlay_icon = 'icons/mob/actions/eoramiracles.dmi'
+	action_icon = 'icons/mob/actions/eoramiracles.dmi'
+	overlay_state = "resurrect"
 	required_items = list(
 		/obj/item/reagent_containers/food/snacks/rogue/breadslice/toast = 5
 	)
@@ -314,7 +324,7 @@
 		// For those without hunger, drain blood instead. CONSEQUENCES FOR MY TRAIT CHOICES?!
 		if(ishuman(owner))
 			var/mob/living/carbon/human/H = owner
-			H.blood_volume = max(H.blood_volume - 100, BLOOD_VOLUME_SURVIVE)
+			H.set_blood_volume(max(H.get_blood_volume() - 100, BLOOD_VOLUME_SURVIVE))
 	else
 		// For normal humans, drain nutrition
 		owner.adjust_nutrition(-100)

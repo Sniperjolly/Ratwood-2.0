@@ -25,7 +25,7 @@
 	if(GLOB.tod != "day")
 		in_sunlight = FALSE
 		return
-	
+
 	// If theyre holding a parasol
 	if(H.is_holding_item_of_type(/obj/item/rogueweapon/mace/parasol))
 		to_chat(H, span_danger("My parasol shields me from the Sun-Tyrant's scorn."))
@@ -51,7 +51,7 @@
 	H.adjust_bloodpool(-bloodpool_drain)
 	var/datum/component/vampire_disguise/disguise_comp = H.GetComponent(/datum/component/vampire_disguise)
 	if(disguise_comp && disguise_comp.disguised)
-		if(H.bloodpool > disguise_comp.min_bloodpool * 2)
+		if(H.get_bloodpool() > disguise_comp.min_bloodpool * 2)
 			return
 		disguise_comp.force_undisguise(H)
 		to_chat(H, span_warning("The sunlight breaks my disguise!"))

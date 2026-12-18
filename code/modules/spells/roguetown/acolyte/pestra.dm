@@ -23,6 +23,11 @@
 	if(ishuman(targets[1]))
 		var/mob/living/carbon/human/human_target = targets[1]
 		human_target.check_for_injuries(user)
+		var/list/missing_organs = human_target.get_missing_organs()
+		if(length(missing_organs))
+			to_chat(user, span_boldwarning("Missing organs: [english_list(missing_organs)]."))
+		else
+			to_chat(user, span_notice("No missing organs detected."))
 
 		if (human_target.reagents.has_reagent(/datum/reagent/infection/major))
 			to_chat(user, span_boldwarning("Streaks of black and yellow doubtlessly indicate an excess of melancholic humour."))
@@ -43,7 +48,12 @@
 				to_chat(user, span_warning("The body is wracked by toxicity."))
 			if(150 to INFINITY)
 				to_chat(user, span_necrosis("The body is devastated by toxicity."))
-		
+
+		if(isconstruct(human_target) || isdoll(human_target))
+			to_chat(user, span_notice("Their body is that of metal and gears."))
+		if(isooze(human_target))
+			to_chat(user, span_notice("Their body is that of toxic goo."))
+
 		return TRUE
 	revert_cast()
 	return FALSE
@@ -128,7 +138,7 @@
 			// Try to attach the limb
 			if(limb.attach_limb(human_target))
 				human_target.visible_message(
-					span_info("\The [limb] attaches itself to [human_target]!"), 
+					span_info("\The [limb] attaches itself to [human_target]!"),
 					span_notice("\The [limb] attaches itself to me!")
 				)
 				attached_count++
@@ -183,7 +193,7 @@
 			// Try to insert the organ
 			if(organ.Insert(human_target))
 				human_target.visible_message(
-					span_info("\The [organ] attaches itself to [human_target]!"), 
+					span_info("\The [organ] attaches itself to [human_target]!"),
 					span_notice("\The [organ] attaches itself to me!")
 				)
 				attached_count++
@@ -196,9 +206,9 @@
 	if(attached_count > 0)
 		if(!(human_target.mob_biotypes & MOB_UNDEAD))
 			for(var/obj/item/bodypart/limb in human_target.bodyparts)
-				limb.rotted = FALSE
-				limb.skeletonized = FALSE
-		human_target.update_body()
+				limb.set_rotted(FALSE)
+				limb.set_skeletonized(FALSE)
+		human_target.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 	else
 		to_chat(user, span_warning("No bodyparts were attached."))
 
@@ -249,7 +259,6 @@
 		var/obj/effect/R = new /obj/effect/spell_rune
 		R.icon = action_icon
 		R.icon_state = "infestation10"
-		action.overlay_alpha = overlay_alpha
 		mob_charge_effect = R
 	if(user && !charge_component)
 		// Sanity check
@@ -263,7 +272,7 @@
 /obj/effect/proc_holder/spell/invoked/infestation/proc/update_charge_overlay(charge_count)
 	overlay_state = "infestation[charge_count]"
 	update_icon()
-	action.UpdateButtonIcon(FALSE, TRUE)
+	action.build_all_button_icons(ALL, TRUE)
 	action.desc = "[desc]\n<span class='notice'>Charges = [charge_count]</span>"
 
 /obj/effect/proc_holder/spell/invoked/infestation/cast(list/targets, mob/living/user)
@@ -369,7 +378,7 @@
 // Cure rot
 /obj/effect/proc_holder/spell/invoked/cure_rot
 	name = "Cure Rot"
-	desc = "Invoke Pestras will though a Psycross to cast out rot from people or regrow their flesh."
+	desc = "Invoke Pestras will though a Psycross to cast out rot from people or regrow their flesh. Additionally purges the body of all foreign substances, leaving them purified."
 	overlay_icon = 'icons/mob/actions/pestramiracles.dmi'
 	action_icon = 'icons/mob/actions/pestramiracles.dmi'
 	overlay_state = "rot"
@@ -387,21 +396,29 @@
 	antimagic_allowed = TRUE
 	recharge_time = 3 MINUTES
 	miracle = TRUE
-	devotion_cost = 200
+	devotion_cost = 100
 	/// Amount of PQ gained for curing zombos
 	var/unzombification_pq = PQ_GAIN_UNZOMBIFY
 	var/is_lethal = FALSE
+	var/priest = FALSE
 
 /obj/effect/proc_holder/spell/invoked/cure_rot/priest
 	desc = "Burn out the rot by Astratas will."
 	is_lethal = FALSE
 	recharge_time = 2 MINUTES
 	devotion_cost = 30
+	priest = TRUE
 
 /obj/effect/proc_holder/spell/invoked/cure_rot/cast(list/targets, mob/living/user)
 	var/stinky = FALSE
 	if(isliving(targets[1]))
 		var/mob/living/target = targets[1]
+
+		if(!priest)
+			if(istype(target, /mob/living/carbon))
+				var/mob/living/carbon/c = target
+				c.reagents.remove_all(10000) // hopefully no 10001u happens
+			target.toxloss = 0
 
 		var/obj/item/black_rose/rose = user.get_active_held_item()
 		// Check if the user is holding a black rose and the target follows Pestra.
@@ -419,13 +436,15 @@
 				revert_cast()
 				return FALSE
 
-		if(GLOB.tod == "night")
-			to_chat(user, span_warning("Let there be light."))
-		for(var/obj/structure/fluff/psycross/S in oview(5, user))
-			S.AOE_flash(user, range = 8)
+		if(priest) // Pestra is not associated with flashbangs.
+			if(GLOB.tod == "night")
+				to_chat(user, span_warning("Let there be light."))
+			for(var/obj/structure/fluff/psycross/S in oview(5, user))
+				S.AOE_flash(user, range = 8)
 
-		var/datum/antagonist/zombie/was_zombie = target.mind?.has_antag_datum(/datum/antagonist/zombie)
-		if(target.stat == DEAD || was_zombie)	//Checks if the target is a dead rotted corpse.
+		var/datum/antagonist/zombie/was_zombie = get_deadite_antag_for_body(target)
+		var/fully_turned = was_zombie?.has_turned //Don't stink up someone who hasn't yet turned
+		if(target.stat == DEAD || fully_turned)	//Checks if the target is a dead rotted corpse.
 			var/datum/component/rot/rot = target.GetComponent(/datum/component/rot)
 			if(rot && rot.amount && rot.amount >= 5 MINUTES)	//Fail-safe to make sure the dead person has at least rotted for ~5 min.
 				stinky = TRUE
@@ -437,6 +456,8 @@
 			target.remove_status_effect(/datum/status_effect/debuff/rotted_zombie)	//Removes the rotted-zombie debuff if they have it.
 			if(stinky)
 				target.apply_status_effect(/datum/status_effect/debuff/rotted)	//Perma debuff, needs cure
+			if(priest)
+				target.apply_damage(75, BRUTE, spread_damage = TRUE) // Astrata is not a gentle goddess.
 			return TRUE
 		else //Attempt failed, no rot
 			target.visible_message(span_warning("The rot fails to leave [target]'s body!"), span_warning("I feel no different..."))
@@ -444,7 +465,7 @@
 	revert_cast()
 	return FALSE
 
-/obj/effect/proc_holder/spell/invoked/cure_rot/cast_check(skipcharge = 0,mob/user = usr)
+/obj/effect/proc_holder/spell/invoked/cure_rot/cast_check(skipcharge,mob/user = usr)
 	if(!..())
 		return FALSE
 	var/found = null
@@ -486,8 +507,8 @@
 			return FALSE
 		C.vomit()
 		C.adjustToxLoss(-30)
-		if(C.blood_volume < BLOOD_VOLUME_NORMAL)
-			C.blood_volume = min(C.blood_volume+30, BLOOD_VOLUME_NORMAL)
+		if(C.get_blood_volume() < BLOOD_VOLUME_NORMAL)
+			C.set_blood_volume(min(C.get_blood_volume()+30, BLOOD_VOLUME_NORMAL))
 		C.visible_message(span_warning("[C] expels some leeches out of them!"), span_warning("Something roils within me!"))
 		new /obj/item/natural/worms/leech(get_turf(C))
 		if(prob( (user.get_skill_level(/datum/skill/magic/holy) * 10) ))
@@ -520,7 +541,7 @@
 	devotion_cost = 45
 	var/datum/component/infestation_charges/charge_component
 
-/obj/effect/proc_holder/spell/invoked/pestra_heal/cast_check(skipcharge = 0, mob/user = usr)
+/obj/effect/proc_holder/spell/invoked/pestra_heal/cast_check(skipcharge, mob/user = usr)
 	if(!..())
 		return FALSE
 	if(!charge_component)
@@ -573,7 +594,7 @@
 		overlay_state = "heal_disabled"
 	update_icon()
 	if(action)
-		action.UpdateButtonIcon(FALSE, TRUE)
+		action.build_all_button_icons(ALL, TRUE)
 
 /obj/effect/proc_holder/spell/invoked/divine_rebirth
 	name = "Divine Rebirth"
@@ -635,7 +656,7 @@
 	devotion_cost = 25
 	var/datum/component/infestation_charges/charge_component
 
-/obj/effect/proc_holder/spell/invoked/pestilent_blade/cast_check(skipcharge = 0, mob/user = usr)
+/obj/effect/proc_holder/spell/invoked/pestilent_blade/cast_check(skipcharge, mob/user = usr)
 	if(!..())
 		return FALSE
 

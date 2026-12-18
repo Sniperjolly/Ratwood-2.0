@@ -278,6 +278,10 @@
 	. = ..()
 	set_quantity(rand(4,19))
 
+/obj/item/roguecoin/gold/pile/max/Initialize(mapload)
+	. = ..()
+	set_quantity(20)
+
 /obj/item/roguecoin/gold/virtuepile/Initialize(mapload)
 	. = ..()
 	set_quantity(rand(8,12))
@@ -288,3 +292,7 @@
 #undef CTYPE_ANCIENT
 #undef CTYPE_ICOIN
 #undef MAX_COIN_STACK_SIZE
+
+/obj/item/roguecoin/silver/pile/wretchpile/Initialize(mapload)
+	. = ..()
+	set_quantity(10) // 50 mammons, to avoid being dead broke when latejoining

@@ -68,6 +68,20 @@
 
 /datum/config_entry/flag/log_attack	// log attack messages
 
+/datum/config_entry/flag/disable_memory_stats	// disables periodic memory usage logging (SSmemory_stats) and the statpanel memory readouts. Absent = enabled.
+
+/datum/config_entry/flag/memory_stats_sorted_init	// sorts mapload atom init by type so per-type memory attribution is exact. Changes atom init order - profiling runs only.
+
+/datum/config_entry/flag/disable_memory_stats/ValidateAndSet(str_val)
+	. = ..()
+	if(.)
+		SSmemory_stats?.can_fire = !config_entry_value
+
+/datum/config_entry/flag/disable_memory_stats/vv_edit_var(var_name, var_value)
+	. = ..()
+	if(. && var_name == NAMEOF(src, config_entry_value))
+		SSmemory_stats?.can_fire = !config_entry_value
+
 /datum/config_entry/flag/log_emote	// log emotes
 
 /datum/config_entry/flag/log_adminchat	// log admin chat messages
@@ -149,11 +163,6 @@
 
 /datum/config_entry/flag/allow_holidays
 
-/datum/config_entry/number/tick_limit_mc_init	//SSinitialization throttling
-	config_entry_value = TICK_LIMIT_MC_INIT_DEFAULT
-	min_val = 0 //oranges warned us
-	integer = FALSE
-
 /datum/config_entry/flag/admin_legacy_system	//Defines whether the server uses the legacy admin system with admins.txt or the SQL system
 	protection = CONFIG_ENTRY_LOCKED
 
@@ -212,7 +221,8 @@
 	config_entry_value = ""
 
 /datum/config_entry/string/githuburl
-	config_entry_value = ""
+	default = "https://github.com/Rotwood-Vale/Ratwood-2.0"
+	config_entry_value = "https://github.com/Rotwood-Vale/Ratwood-2.0"
 
 /datum/config_entry/string/roundstatsurl
 
@@ -479,7 +489,7 @@
 
 /datum/config_entry/flag/resume_after_initializations/ValidateAndSet(str_val)
 	. = ..()
-	if(. && Master.current_runlevel)
+	if(. && MC_RUNNING())
 		world.sleep_offline = !config_entry_value
 
 /datum/config_entry/number/rounds_until_hard_restart
@@ -506,3 +516,47 @@
 
 /datum/config_entry/flag/reopen_roundstart_suicide_roles_command_report
 
+/// The minimum number of tallies a map vote entry can have.
+/datum/config_entry/number/map_vote_minimum_tallies
+	default = 1
+	min_val = 0
+	max_val = 50
+
+/// The flat amount all maps get by default
+/datum/config_entry/number/map_vote_flat_bonus
+	default = 5
+	min_val = 0
+	max_val = INFINITY
+
+/// The maximum number of tallies a map vote entry can have.
+/datum/config_entry/number/map_vote_maximum_tallies
+	default = 200
+	min_val = 0
+	max_val = INFINITY
+
+/// The number of tallies that are carried over between rounds.
+/datum/config_entry/number/map_vote_tally_carryover_percentage
+	default = 100
+	min_val = 0
+	max_val = 100
+
+/datum/config_entry/flag/auto_profile
+
+/datum/config_entry/number/profiler_interval
+	config_entry_value = 300 SECONDS
+
+/datum/config_entry/number/drift_dump_threshold
+	config_entry_value = 4 SECONDS
+
+/datum/config_entry/number/drift_profile_delay
+	config_entry_value = 15 SECONDS
+
+/datum/config_entry/number/sustained_td_threshold_pct
+	config_entry_value = 0
+	integer = FALSE
+
+/datum/config_entry/number/sustained_td_duration
+	config_entry_value = 20 SECONDS
+
+/datum/config_entry/number/sustained_td_delay
+	config_entry_value = 120 SECONDS

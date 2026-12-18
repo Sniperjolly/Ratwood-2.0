@@ -23,9 +23,13 @@
 #define GAME_PLANE -5
 #define GAME_PLANE_FOV_HIDDEN -4
 #define GAME_PLANE_UPPER -3
+#define GAME_PLANE_UPPER_RENDER_TARGET "GAME_PLANE_UPPER"
 #define GAME_PLANE_HIGHEST -2
 #define WEATHER_EFFECT_PLANE -1
 #define BLACKNESS_PLANE 0
+#define GAME_PLANE_FOV_SELF 1
+#define GAME_PLANE_FOV_SELF_RENDER_TARGET "GAME_PLANE_FOV_SELF"
+#define BLOOD_GLOW_PLANE 12
 
 #define SPACE_LAYER 1.8
 //#define TURF_LAYER 2 //For easy recordkeeping; this is a byond define
@@ -84,12 +88,17 @@
 #define SPACEVINE_LAYER 4.8
 #define SPACEVINE_MOB_LAYER 4.9
 //#define FLY_LAYER 5 //For easy recordkeeping; this is a byond define
+#define MOB_EFFECT_LAYER_DBOOST 5.005
 #define MOB_EFFECT_LAYER_FEINT 5.01
+#define MOB_EFFECT_LAYER_SWINGDELAY 5.015
 #define MOB_EFFECT_LAYER_VULNERABLE 5.016
+#define MOB_EFFECT_LAYER_BINDED 5.017
 #define MOB_EFFECT_LAYER_EXPOSED 5.02	//For some INEXPLICABLE reason 4.0x gets wiped on MMB intent updates and 3.0x go under the mob (bad).
 #define MOB_EFFECT_LAYER_OFFBALANCED 5.03
 #define MOB_EFFECT_LAYER_GUARD 5.04
+#define MOB_EFFECT_LAYER_FEINTED 5.05
 #define GASFIRE_LAYER 5.05
+#define MOB_EFFECT_LAYER_LIMBGUARD 5.06
 #define RIPPLE_LAYER 5.1
 
 #define GHOST_LAYER 6

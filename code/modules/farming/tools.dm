@@ -17,13 +17,14 @@
 	gripsprite = TRUE
 	drop_sound = 'sound/foley/dropsound/wooden_drop.ogg'
 	smeltresult = /obj/item/ingot/iron
+	is_tool = TRUE
 
 /datum/intent/flailthresh
 	name = "thresh"
 	icon_state = "inthresh"
 	chargetime = 0
 	noaa = TRUE
-	candodge = FALSE
+	dodgeable_intent = FALSE
 	misscost = 0
 	no_attack = TRUE
 
@@ -65,6 +66,14 @@
 	color = "#bb9696"
 	sellprice = 15
 
+/obj/item/rogueweapon/thresher/blacksteel
+	name = "blacksteel thresher"
+	desc = "Hard work is only 'hard work' if you don't have the right tool for the job."
+	force = 20
+	force_wielded = 25
+	icon_state = "blacksteelthresh"
+	smeltresult = /obj/item/ingot/blacksteel
+	max_integrity = 500
 
 /obj/item/rogueweapon/sickle
 	force = 10
@@ -84,6 +93,7 @@
 	smeltresult = /obj/item/ingot/iron
 	grid_height = 64
 	grid_width = 32
+	is_tool = TRUE
 
 /obj/item/rogueweapon/sickle/examine(mob/user)
 	. = ..()
@@ -109,6 +119,15 @@
 	icon_state = "csickle"
 	smeltresult = /obj/item/ingot/copper
 
+/obj/item/rogueweapon/sickle/blacksteel
+	name = "blacksteel sickle"
+	desc = "The burden of a dae's farmstead, accomplished in mere seconds. Why don't they make more of these?"
+	force = 20
+	icon_state = "blacksteelsickle"
+	smeltresult = /obj/item/ingot/blacksteel
+	max_integrity = 450
+	max_blade_int = 450
+
 /obj/item/rogueweapon/hoe
 	force = 10
 	force_wielded = 15
@@ -127,8 +146,8 @@
 	wlength = WLENGTH_NORMAL
 	drop_sound = 'sound/foley/dropsound/wooden_drop.ogg'
 	smeltresult = /obj/item/ingot/iron
-	var/hoe_damage = null //the durability damage recieved for every work cycle
-	var/work_time = 3 SECONDS // the time it takes to make new soil or till soil
+	hoe_damage = null
+	is_tool = TRUE
 
 /obj/item/rogueweapon/hoe/decrepit
 	name = "decrepit hoe"
@@ -143,6 +162,15 @@
 	icon_state = "choe"
 	smeltresult = /obj/item/ingot/copper
 
+/obj/item/rogueweapon/hoe/blacksteel
+	force = 20
+	force_wielded = 25
+	name = "blacksteel hoe"
+	desc = "Wasting such valuable alloys on a dirty hoe? Shame, shame, shame! At least it can till the soil like a dagger-through-butter."
+	icon_state = "blacksteelhoe"
+	smeltresult = /obj/item/ingot/blacksteel
+	max_integrity = 500
+
 /obj/item/rogueweapon/hoe/stone
 	force = 7
 	force_wielded = 12
@@ -151,10 +179,8 @@
 	icon_state = "stonehoe"
 	//dropshrink = 0.8
 	smeltresult = null
-	anvilrepair = null
 	max_integrity = 100
-	hoe_damage = 25
-	work_time = 15 SECONDS
+	hoe_damage = 10
 
 /obj/item/rogueweapon/hoe/examine(mob/user)
 	. = ..()
@@ -211,47 +237,47 @@
 			if("onbelt")
 				return list("shrink" = 0.3,"sx" = -2,"sy" = -5,"nx" = 4,"ny" = -5,"wx" = 0,"wy" = -5,"ex" = 2,"ey" = -5,"nturn" = 0,"sturn" = 0,"wturn" = 0,"eturn" = 0,"nflip" = 0,"sflip" = 0,"wflip" = 0,"eflip" = 0,"northabove" = 0,"southabove" = 1,"eastabove" = 1,"westabove" = 0)
 
-/obj/item/rogueweapon/hoe/attack_turf(turf/T, mob/living/user)
+/obj/item/rogueweapon/attack_turf(turf/target_turf, mob/living/user)
 	if(user.used_intent.type == /datum/intent/till)
-		if(user.get_skill_level(/datum/skill/labor/farming) == SKILL_LEVEL_LEGENDARY) //check if the user has legendary farming skill
-			work_time = 0.5 SECONDS //if legendary skill, do_afters take half a second instead of 3
-
 		user.changeNext_move(CLICK_CD_INTENTCAP)
-		if(istype(T, /turf/open/floor/rogue/snow) || istype(T, /turf/open/floor/rogue/snowrough) || istype(T, /turf/open/floor/rogue/snowpatchy))
-			playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
-			if (do_after(user, work_time, target = src))
+		if(istype(target_turf, /turf/open/floor/rogue/snow) || istype(target_turf, /turf/open/floor/rogue/snowrough) || istype(target_turf, /turf/open/floor/rogue/snowpatchy))
+			playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
+			if (do_after(user, get_hoe_tilling_time(user), target = src))
 				apply_farming_fatigue(user, 10)
 				if(hoe_damage)
 					to_chat(user,span_warning("[src] degrades."))
 					src.take_damage(hoe_damage, BRUTE, "blunt")
-				T.ChangeTurf(/turf/open/floor/rogue/grasscold, flags = CHANGETURF_INHERIT_AIR)
-				playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
+				target_turf.ChangeTurf(/turf/open/floor/rogue/grasscold, flags = CHANGETURF_INHERIT_AIR)
+				playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
 			return
-		if(istype(T, /turf/open/floor/rogue/grass) || istype(T, /turf/open/floor/rogue/grassred) || istype(T, /turf/open/floor/rogue/grassyel) || istype(T, /turf/open/floor/rogue/grasscold) || istype(T, /turf/open/floor/rogue/grasspurple) || istype(T, /turf/open/floor/rogue/grassgrey))
-			playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
-			if (do_after(user, work_time, target = src))
+		if(istype(target_turf, /turf/open/floor/rogue/grass) || istype(target_turf, /turf/open/floor/rogue/grassred) || istype(target_turf, /turf/open/floor/rogue/grassyel) || istype(target_turf, /turf/open/floor/rogue/grasscold) || istype(target_turf, /turf/open/floor/rogue/grasspurple) || istype(target_turf, /turf/open/floor/rogue/grassgrey))
+			playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
+			if (do_after(user, get_hoe_tilling_time(user), target = src))
 				apply_farming_fatigue(user, 10)
 				if(hoe_damage)
 					to_chat(user,span_warning("[src] degrades."))
 					src.take_damage(hoe_damage, BRUTE, "blunt")
-				T.ChangeTurf(/turf/open/floor/rogue/dirt, flags = CHANGETURF_INHERIT_AIR)
-				playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
+				target_turf.ChangeTurf(/turf/open/floor/rogue/dirt, flags = CHANGETURF_INHERIT_AIR)
+				playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
 			return
-		if(istype(T, /turf/open/floor/rogue/desert_grass))
-			playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
-			if (do_after(user, work_time, target = src))
+		if(istype(target_turf, /turf/open/floor/rogue/desert_grass))
+			playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
+			if (do_after(user, get_hoe_tilling_time(user), target = src))
 				apply_farming_fatigue(user, 10)
 				if(hoe_damage)
 					to_chat(user,span_warning("[src] degrades."))
 					src.take_damage(hoe_damage, BRUTE, "blunt")
-				T.ChangeTurf(/turf/open/floor/rogue/dirt/desert, flags = CHANGETURF_INHERIT_AIR)
-				playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
+				target_turf.ChangeTurf(/turf/open/floor/rogue/dirt/desert, flags = CHANGETURF_INHERIT_AIR)
+				playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
 			return
-		if(istype(T, /turf/open/floor/rogue/dirt))
-			playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
-			if(do_after(user, work_time, target = src))
-				playsound(T,'sound/items/dig_shovel.ogg', 100, TRUE)
-				var/obj/structure/soil/soil = get_soil_on_turf(T)
+		if(istype(target_turf, /turf/open/floor/rogue/dirt))
+			if(locate(/obj/structure/irrigation_channel) in target_turf)
+				to_chat(user, span_warning("I can't till over an irrigation channel."))
+				return
+			playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
+			if(do_after(user, get_hoe_tilling_time(user), target = src))
+				playsound(target_turf,'sound/items/dig_shovel.ogg', 100, TRUE)
+				var/obj/structure/soil/soil = get_soil_on_turf(target_turf)
 				if(soil)
 					soil.user_till_soil(user)
 					if(hoe_damage)
@@ -262,16 +288,26 @@
 					if(hoe_damage)
 						to_chat(user,span_warning("[src] degrades."))
 						src.take_damage(hoe_damage, BRUTE, "blunt")
-					new /obj/structure/soil(T)
+					new /obj/structure/soil(target_turf)
 			return
 	. = ..()
+
+/datum/intent/reap
+	name = "reap"
+	desc = "Harvest every ripe plant in a 3x2 area in front of you. Useless in combat."
+	icon_state = "inreap"
+	chargetime = 0
+	noaa = TRUE
+	no_attack = TRUE
+	dodgeable_intent = FALSE
+	misscost = 0
 
 /datum/intent/till
 	name = "hoe"
 	icon_state = "inhoe"
 	chargetime = 0
 	noaa = TRUE
-	candodge = FALSE
+	dodgeable_intent = FALSE
 	misscost = 0
 
 /*
@@ -315,6 +351,7 @@
 	slot_flags = ITEM_SLOT_BACK
 	drop_sound = 'sound/foley/dropsound/wooden_drop.ogg'
 	smeltresult = /obj/item/ingot/iron
+	is_tool = TRUE
 
 /obj/item/rogueweapon/pitchfork/examine(mob/user)
 	. = ..()
@@ -338,20 +375,28 @@
 
 /obj/item/rogueweapon/pitchfork/copper
 	name = "copper pitchfork"
-	icon = 'icons/roguetown/weapons/64.dmi'
 	pixel_y = -16
 	pixel_x = -16
 	inhand_x_dimension = 64
 	inhand_y_dimension = 64
-	icon_state = "cfork"
+	icon_state = "cpitchfork"
 	smeltresult = /obj/item/ingot/copper
+
+/obj/item/rogueweapon/pitchfork/blacksteel
+	force = 20
+	force_wielded = 25
+	name = "blacksteel pitchfork"
+	desc = "You're either the richest peasant in all of Psydonia, or the poorest noble."
+	icon_state = "blacksteelpitchfork"
+	smeltresult = /obj/item/ingot/blacksteel
+	max_integrity = 500
 
 /datum/intent/pforkdump
 	name = "scoop"
 	icon_state = "inscoop"
 	chargetime = 0
 	noaa = TRUE
-	candodge = FALSE
+	dodgeable_intent = FALSE
 	misscost = 0
 	no_attack = TRUE
 

@@ -30,6 +30,7 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 	var/image/ghostimage_simple = null //this mob with the simple white ghost sprite
 	var/ghostvision = 1 //is the ghost able to see things humans can't?
 	var/mob/observetarget = null	//The target mob that the ghost is observing. Used as a reference in logout()
+	var/list/observed_screens	//Screen objects borrowed from observetarget, such as blindness overlays and alerts.
 	var/ghost_hud_enabled = 1 //did this ghost disable the on-screen HUD?
 	var/data_huds_on = 0 //Are data HUDs currently enabled?
 	var/health_scan = FALSE //Are health scans currently enabled?
@@ -66,13 +67,42 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 /mob/dead/observer/rogue
 //	see_invisible = SEE_INVISIBLE_LIVING
 	sight = 0
-	see_in_dark = 2
+	see_in_dark = 8
 	var/next_gmove
 	var/misting = 0
 	draw_icon = TRUE
 
 /mob/dead/observer/admin
 	hud_type = /datum/hud/adminghost
+
+/mob/dead/observer/admin/Login()
+	. = ..()
+	apply_admin_ghost_name()
+
+/// Renames this admin ghost to its admin's preferred ghost name, if they have set one.
+/mob/dead/observer/admin/proc/apply_admin_ghost_name()
+	var/preferred_name = client?.prefs?.admin_ghost_name
+	if(!client?.holder || !preferred_name)
+		return
+	name = preferred_name
+	real_name = preferred_name
+
+/mob/dead/observer/proc/apply_admin_ghost_image()
+	if(!client?.holder)
+		return
+	if(client?.prefs?.admin_ghost_icon)
+		icon = client.prefs.admin_ghost_icon
+		icon_state = ""
+	else
+		icon = initial(icon)
+		icon_state = initial(icon_state)
+	if(ghostimage_default)
+		ghostimage_default.icon = icon
+		ghostimage_default.icon_state = icon_state
+	if(ghostimage_simple)
+		ghostimage_simple.icon = icon
+		ghostimage_simple.icon_state = icon_state
+	updateghostimages()
 
 /mob/dead/observer/rogue/nodraw
 	draw_icon = FALSE
@@ -93,19 +123,39 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 /mob/dead/observer/screye/Move(n, direct)
 	return
 
+/mob/dead/observer/screye/reenter_corpse()
+	if(client)
+		return ..()
+	// The scry ended while its player was disconnected. Send the key home anyway, or they would reconnect stranded in an eye
+	// that cannot move, leaving their body keyless and hidden from the deep slumber alert and the Disconnected Players panel
+	if(!key || !can_reenter_corpse || !mind)
+		return
+	var/mob/living/body = mind.current
+	// An aghosted admin's body keeps a placeholder "@key", so it is never taken
+	if(!isliving(body) || QDELETED(body) || body.key)
+		return
+	body.key = key
+	// Cleared when the key left the body, and transfer_to only carries the key of an active mind
+	mind.active = TRUE
+	body.mark_disconnected()
+	// No client means no Logout, which would otherwise delete this
+	qdel(src)
+	return TRUE
+
 
 
 /mob/dead/observer/Initialize(mapload)
 	set_invisibility(GLOB.observer_default_invisibility)
 
-	verbs += list(
+	add_verb(src, list(
 		/mob/dead/observer/proc/dead_tele,
 		/mob/dead/observer/proc/open_spawners_menu,
-		/mob/dead/observer/proc/tray_view)
+		/mob/dead/observer/proc/tray_view))
 
 	if(!istype(src, /mob/dead/observer/rogue/arcaneeye))
 		if(!istype(src, /mob/dead/observer/screye))
-			client?.verbs += GLOB.ghost_verbs
+			if(client)
+				add_verb(client, GLOB.ghost_verbs)
 			to_chat(src, span_danger("Click the <b>SKULL</b> on the left of your HUD to respawn."))
 
 	if(icon_state in GLOB.ghost_forms_with_directions_list)
@@ -147,7 +197,8 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 			else
 				name = random_unique_name(gender)
 
-		mind = body.mind	//we don't transfer the mind but we keep a reference to it.
+		if(!isnewplayer(body))
+			mind = body.mind	//we don't transfer the mind but we keep a reference to it.
 
 		set_suicide(body.suiciding) // Transfer whether they committed suicide.
 
@@ -192,8 +243,8 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 	real_name = name
 
 	if(!fun_verbs)
-		verbs -= /mob/dead/observer/verb/boo
-		verbs -= /mob/dead/observer/verb/possess
+		remove_verb(src, /mob/dead/observer/verb/boo)
+		remove_verb(src, /mob/dead/observer/verb/possess)
 
 	GLOB.dead_mob_list += src
 
@@ -214,7 +265,8 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 	if(!(istype(src, /mob/dead/observer/rogue/arcaneeye)))
 		if(istype(src, /mob/dead/observer/screye))
 			return
-		client?.verbs += GLOB.ghost_verbs
+		if(client)
+			add_verb(client, GLOB.ghost_verbs)
 		to_chat(src, span_danger("Click the <b>SKULL</b> on the left of your HUD to respawn."))
 
 /mob/dead/observer/narsie_act()
@@ -224,6 +276,8 @@ GLOBAL_VAR_INIT(observer_default_invisibility, INVISIBILITY_OBSERVER)
 	addtimer(CALLBACK(src, TYPE_PROC_REF(/atom, update_atom_colour)), 10)
 
 /mob/dead/observer/Destroy()
+	// Otherwise the observed mob keeps us in its observers list and a sight signal pointing at us
+	cleanup_observe()
 	clear_ghost_images(ghostimage_default, ghostimage_simple)
 	GLOB.ghost_images_default -= ghostimage_default
 	ghostimage_default = null
@@ -378,13 +432,18 @@ Works together with spawning an observer, noted above.
 	return ghost
 
 /mob/living/carbon/human/ghostize(can_reenter_corpse = 1, force_respawn = FALSE, admin = FALSE, drawskip = FALSE)
+	if(admin) // Aghost is never subject to in-character restrictions
+		return ..()
 	if(mind)
 		if(mind.has_antag_datum(/datum/antagonist/zombie))
 			if(force_respawn)
 				mind.remove_antag_datum(/datum/antagonist/zombie)
 				return ..()
 			var/datum/antagonist/zombie/Z = mind.has_antag_datum(/datum/antagonist/zombie)
-			if(!Z.revived)
+			// revived means the rise finished, not that they came back to life. A rise blocked indoors in
+			// town or cured outright never comes, so it must not hold them in the body all round
+			var/rise_still_coming = Z.zombie_start && (world.time < Z.zombie_start + DEAD_TO_ZOMBIE_TIME)
+			if(!Z.revived && stat == DEAD && rise_still_coming)
 				if(!(world.time % 5))
 					to_chat(src, span_warning("I'm preparing to walk again."))
 				return
@@ -409,7 +468,6 @@ Works together with spawning an observer, noted above.
 This is the proc mobs get to turn into a ghost. Forked from ghostize due to compatibility issues.
 */
 /mob/living/verb/ghost()
-	set category = "OOC"
 	set name = "Ghost"
 	set desc = ""
 	set hidden = 1
@@ -426,7 +484,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		ghostize(0)						//0 parameter is so we can never re-enter our body, "Charlie, you can never come baaaack~" :3
 
 /mob/camera/verb/ghost()
-	set category = "OOC"
 	set name = "Ghost"
 	set desc = ""
 	set hidden = 1
@@ -438,6 +495,8 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	ghostize(0)
 
 /mob/dead/observer/Move(NewLoc, direct)
+	if(observetarget) //Moving away gives us our own eyes back.
+		reset_perspective(null)
 	if(updatedir)
 		setDir(direct)//only update dir if we actually need it, so overlays won't spin on base sprites that don't have directions of their own
 	var/oldloc = loc
@@ -459,7 +518,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	Moved(oldloc, direct)
 
 /mob/dead/observer/proc/reenter_corpse()
-	set category = "Ghost"
 	set name = "Re-enter Corpse"
 	set hidden = 1
 	if(!client)
@@ -479,14 +537,14 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	SSdroning.kill_droning(src.client)
 	remove_client_colour(/datum/client_colour/monochrome)
 	client.change_view(CONFIG_GET(string/default_view))
-	client?.verbs -= GLOB.ghost_verbs
+	if(client)
+		remove_verb(client, GLOB.ghost_verbs)
 	SStgui.on_transfer(src, mind.current) // Transfer NanoUIs.
 	mind.current.key = key
 	return TRUE
 
 /mob/dead/observer/returntolobby(modifier as num)
 	set name = "{RETURN TO LOBBY}"
-	set category = "Options"
 	set hidden = 1
 	if (CONFIG_GET(flag/norespawn))
 		return
@@ -528,13 +586,12 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		qdel(M)
 		return
 
-	client.verbs -= GLOB.ghost_verbs
+	remove_verb(client, GLOB.ghost_verbs)
 	M.key = key
 	return
 
 
 /mob/dead/observer/verb/stay_dead()
-	set category = "Ghost"
 	set name = "Do Not Resuscitate"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
@@ -573,10 +630,9 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 				source.plane = old_plane
 	to_chat(src, span_ghostalert("<a href=?src=[REF(src)];reenter=1>(Click to re-enter)</a>"))
 	if(sound)
-		SEND_SOUND(src, sound(sound))
+		SEND_SOUND(src, sound(sound, volume = overall_volume(src)))
 
 /mob/dead/observer/proc/dead_tele()
-	set category = "Ghost"
 	set name = "Teleport"
 	set desc= "Teleport to a location"
 	set hidden = 1
@@ -607,7 +663,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	update_parallax_contents()
 
 /mob/dead/observer/verb/follow()
-	set category = "Ghost"
 	set name = "Orbit" // "Haunt"
 	set desc = ""
 	set hidden = 1
@@ -661,12 +716,12 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		else //Circular
 			rot_seg = 36 //360/10 bby, smooth enough aproximation of a circle
 
-	orbit(target,orbitsize, FALSE, 20, rot_seg)
+	//A ghost copies the appearance of a body. KEEP_TOGETHER then moves the spin center onto the overlays, so orbit by pixel.
+	orbit(target, orbitsize, FALSE, 20, rot_seg, FALSE, TRUE) //no pre_rotation, pixel_orbit
 	orbiting_ref = REF(target)
 
 /mob/dead/observer/orbit()
 	setDir(2)//reset dir so the right directional sprites show up
-	pixel_x = 25 //it's coal sire but it works to properly orbit around your target instead of a tile off to the side
 	return ..()
 
 /mob/dead/observer/stop_orbit(datum/component/orbiter/orbits)
@@ -676,9 +731,10 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	pixel_y = 0
 	pixel_x = 0
 	animate(src, pixel_y = 2, time = 10, loop = -1)
+	if(observetarget) //Moving ends the orbit, and the end of an orbit gives us our own eyes back.
+		reset_perspective(null)
 
 /mob/dead/observer/verb/jumptomob() //Moves the ghost instead of just changing the ghosts's eye -Nodrak
-	set category = "Ghost"
 	set name = "Jump to Mob"
 	set desc = ""
 	set hidden = 1
@@ -707,7 +763,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 				to_chat(A, span_danger("This mob is not located in the game world."))
 
 /mob/dead/observer/verb/change_view_range()
-	set category = "Ghost"
 	set name = "View Range"
 	set desc = ""
 	set hidden = 1
@@ -758,7 +813,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 /mob/dead/observer/verb/toggle_ghostsee()
 	set name = "Toggle Ghost Vision"
 	set desc = ""
-	set category = "Ghost"
 	set hidden = 1
 	ghostvision = !(ghostvision)
 	update_sight()
@@ -766,7 +820,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 
 /mob/dead/observer/verb/toggle_darkness()
 	set name = "Toggle Darkness"
-	set category = "Ghost"
 	set hidden = 1
 	switch(lighting_alpha)
 		if (LIGHTING_PLANE_ALPHA_VISIBLE)
@@ -784,7 +837,12 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	if(client)
 		ghost_others = client.prefs.ghost_others //A quick update just in case this setting was changed right before calling the proc
 
-	if (!ghostvision)
+	if(!isnull(observetarget)) //Borrowed eyes. We see the dark exactly like the mob we observe.
+		sight = observetarget.sight
+		see_in_dark = observetarget.see_in_dark
+		see_invisible = observetarget.see_invisible
+		lighting_alpha = observetarget.lighting_alpha
+	else if (!ghostvision)
 		see_invisible = SEE_INVISIBLE_LIVING
 	else
 		see_invisible = SEE_INVISIBLE_OBSERVER
@@ -813,7 +871,7 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	if(istype(src, /mob/dead/observer/rogue/arcaneeye))
 		return
 	var/bt = world.time
-	SEND_SOUND(src, sound('sound/misc/notice (2).ogg'))
+	SEND_SOUND(src, sound('sound/misc/notice (2).ogg', volume = overall_volume(src)))
 	if(alert(src, "You have been summoned you to destroy!", "Join the Horde", "Yes", "No") == "Yes")
 		if(world.time > bt + 5 MINUTES)
 			to_chat(src, span_warning("Too late."))
@@ -880,7 +938,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 
 /mob/dead/observer/verb/view_manifest()
 	set name = "View Crew Manifest"
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
@@ -938,7 +995,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 /mob/dead/observer/verb/toggle_data_huds()
 	set name = "Toggle Sec/Med/Diag HUD"
 	set desc = ""
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
@@ -954,7 +1010,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 /mob/dead/observer/verb/toggle_health_scan()
 	set name = "Toggle Health Scan"
 	set desc = ""
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
@@ -968,7 +1023,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 /mob/dead/observer/verb/toggle_gas_scan()
 	set name = "Toggle Gas Scan"
 	set desc = ""
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
@@ -983,14 +1037,13 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	set name = "Restore Ghost Character"
 	set desc = "Sets your deadchat name and ghost appearance to your \
 		roundstart character."
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
 	set_ghost_appearance()
 	if(client && client.prefs)
 		deadchat_name = client.prefs.real_name
-		mind.ghostname = client.prefs.real_name
+		mind?.ghostname = client.prefs.real_name
 		name = client.prefs.real_name
 
 /mob/dead/observer/proc/set_ghost_appearance()
@@ -1028,28 +1081,169 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 			ghostimage_simple.icon_state = icon_state
 		if("fun_verbs")
 			if(fun_verbs)
-				verbs += /mob/dead/observer/verb/boo
-				verbs += /mob/dead/observer/verb/possess
+				add_verb(src, /mob/dead/observer/verb/boo)
+				add_verb(src, /mob/dead/observer/verb/possess)
 			else
-				verbs -= /mob/dead/observer/verb/boo
-				verbs -= /mob/dead/observer/verb/possess
+				remove_verb(src, /mob/dead/observer/verb/boo)
+				remove_verb(src, /mob/dead/observer/verb/possess)
 
 /mob/dead/observer/reset_perspective(atom/A)
-	if(client)
-		if(ismob(client.eye) && (client.eye != src))
-			var/mob/target = client.eye
-			observetarget = null
-			if(target.observers)
-				target.observers -= src
-				UNSETEMPTY(target.observers)
+	cleanup_observe()
 	if(..())
 		if(hud_used)
 			client.screen = list()
 			hud_used.show_hud(hud_used.hud_version)
 
+/// Look through the eyes of another mob. Copies the HUD, the sight and the darkness.
+/mob/dead/observer/proc/do_observe(mob/mob_eye)
+	if(!client || !istype(mob_eye) || mob_eye == src)
+		return FALSE
+	if(istype(mob_eye, /mob/dead/new_player))
+		return FALSE
+	if(mob_eye == observetarget) //A second look at the same mob gives our own eyes back.
+		reset_perspective(null)
+		return TRUE
+	if(is_hidden_from_ghosts(mob_eye, src))
+		to_chat(src, span_warning("That one is hidden from me."))
+		return FALSE
+	//Two ghosts must never watch each other. A sight update would then bounce between them forever.
+	var/mob/chain = mob_eye
+	while(isobserver(chain))
+		var/mob/dead/observer/eyes = chain
+		if(eyes == src)
+			return FALSE
+		chain = eyes.observetarget
+
+	reset_perspective(null)
+
+	client.eye = mob_eye
+	client.perspective = EYE_PERSPECTIVE
+	observetarget = mob_eye
+	if(mob_eye.hud_used)
+		client.screen = list()
+		LAZYINITLIST(mob_eye.observers)
+		mob_eye.observers |= src
+		mob_eye.hud_used.show_hud(mob_eye.hud_used.hud_version, src)
+	RegisterSignal(mob_eye, COMSIG_MOB_UPDATE_SIGHT, PROC_REF(on_observed_sight_change))
+	RegisterSignal(mob_eye, COMSIG_QDELETING, PROC_REF(on_observed_deleted))
+	sync_observed_vision()
+	to_chat(src, span_notice("I see through [mob_eye]'s eyes. Orbit or follow something else to stop."))
+	return TRUE
+
+/// Stop observing and restore our own eyes.
+/mob/dead/observer/proc/cleanup_observe()
+	var/mob/target = observetarget
+	if(isnull(target))
+		return
+	observetarget = null
+	UnregisterSignal(target, list(COMSIG_MOB_UPDATE_SIGHT, COMSIG_QDELETING))
+	if(target.observers)
+		target.observers -= src
+		UNSETEMPTY(target.observers)
+	clear_observed_screens()
+	sight = initial(sight)
+	see_in_dark = initial(see_in_dark)
+	see_invisible = initial(see_invisible)
+	lighting_alpha = initial(lighting_alpha)
+	update_sight()
+	hud_used?.plane_masters_update() //Take our own planes back.
+
+/mob/dead/observer/proc/on_observed_sight_change(datum/source)
+	SIGNAL_HANDLER
+	sync_observed_vision()
+
+/mob/dead/observer/proc/on_observed_deleted(datum/source)
+	SIGNAL_HANDLER
+	reset_perspective(null)
+
+/// Copy the eyesight of the observed mob: darkness, vision flags, screen overlays and alerts.
+/mob/dead/observer/proc/sync_observed_vision()
+	if(isnull(observetarget))
+		return
+	update_sight()
+	sync_observed_screens()
+
+/// Take the whole screen of the observed mob. Later changes arrive through push_screen_to_observers().
+/mob/dead/observer/proc/sync_observed_screens()
+	var/mob/target = observetarget
+	if(isnull(target) || !client)
+		return
+	clear_observed_screens()
+	for(var/category in target.screens)
+		add_observed_screen(target.screens[category])
+	for(var/category in target.alerts)
+		add_observed_screen(target.alerts[category])
+	//Whatever else their client draws, such as the vision relays of special eyes.
+	for(var/atom/movable/screen_object as anything in target.client?.screen)
+		add_observed_screen(screen_object)
+	client.color = target.client?.color || ""
+	hud_used?.plane_masters_update()
+
+/// Trade our planes for the ones of the mob we observe. We then render the world the way their eyes do.
+/mob/dead/observer/proc/sync_observed_planes()
+	var/datum/hud/target_hud = observetarget?.hud_used
+	if(!target_hud || !client)
+		return
+	for(var/thing in target_hud.plane_masters)
+		add_observed_screen(target_hud.plane_masters[thing])
+
+/mob/dead/observer/proc/add_observed_screen(atom/movable/screen_object)
+	if(!screen_object || !client)
+		return
+	LAZYOR(observed_screens, screen_object)
+	client.screen |= screen_object
+
+/mob/dead/observer/proc/remove_observed_screen(atom/movable/screen_object)
+	if(!screen_object)
+		return
+	LAZYREMOVE(observed_screens, screen_object)
+	if(client)
+		client.screen -= screen_object
+
+/mob/dead/observer/proc/clear_observed_screens()
+	if(client)
+		for(var/atom/movable/screen_object as anything in observed_screens)
+			client.screen -= screen_object
+		client.color = ""
+	observed_screens = null
+
+/// Draw a screen object on our client and on every ghost that watches us. Use this instead of client.screen += object.
+/mob/proc/add_screen_object(atom/movable/screen_object)
+	if(!screen_object)
+		return
+	client?.screen |= screen_object
+	push_screen_to_observers(screen_object)
+
+/// Take a screen object off our client and off every ghost that watches us.
+/mob/proc/remove_screen_object(atom/movable/screen_object)
+	if(!screen_object)
+		return
+	client?.screen -= screen_object
+	push_screen_to_observers(screen_object, TRUE)
+
+/// Send a screen change to every ghost that watches our HUD, such as a blindness overlay or an alert.
+/mob/proc/push_screen_to_observers(atom/movable/screen_object, remove = FALSE)
+	if(!screen_object || !length(observers))
+		return
+	for(var/mob/dead/observer/watcher as anything in observers)
+		if(watcher.observetarget != src)
+			continue
+		if(remove)
+			watcher.remove_observed_screen(screen_object)
+		else
+			watcher.add_observed_screen(screen_object)
+
+/// Give every ghost that watches our HUD the same screen color.
+/mob/proc/push_client_colour_to_observers()
+	if(!length(observers))
+		return
+	for(var/mob/dead/observer/watcher as anything in observers)
+		if(watcher.observetarget != src || !watcher.client)
+			continue
+		watcher.client.color = client?.color || ""
+
 /mob/dead/observer/verb/observe()
 	set name = "Observe"
-	set category = "OOC"
 	set hidden = 1
 	if(!check_rights(R_WATCH))
 		return
@@ -1057,23 +1251,14 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 
 	reset_perspective(null)
 
-	var/eye_name = null
-
-	eye_name = input("Please, select a player!", "Observe", null, null) as null|anything in creatures
+	var/eye_name = input("Please, select a player!", "Observe", null, null) as null|anything in creatures
 
 	if (!eye_name)
 		return
 
 	var/mob/mob_eye = creatures[eye_name]
-	//Istype so we filter out points of interest that are not mobs
-	if(client && mob_eye && istype(mob_eye))
-		client.eye = mob_eye
-		if(mob_eye.hud_used)
-			client.screen = list()
-			LAZYINITLIST(mob_eye.observers)
-			mob_eye.observers |= src
-			mob_eye.hud_used.show_hud(mob_eye.hud_used.hud_version, src)
-			observetarget = mob_eye
+	ManualFollow(mob_eye) //Orbit them as well, so moving away drops the borrowed eyes.
+	do_observe(mob_eye)
 
 /mob/dead/observer/CtrlShiftClick(mob/user)
 	if(isobserver(user) && check_rights(R_SPAWN))
@@ -1106,7 +1291,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 /mob/dead/observer/proc/open_spawners_menu()
 	set name = "Spawners Menu"
 	set desc = ""
-	set category = "Ghost"
 	set hidden = 1
 	if(!check_rights(R_DEBUG))
 		return
@@ -1126,7 +1310,6 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 	orbit_menu.ui_interact(src)
 
 /mob/dead/observer/proc/tray_view()
-	set category = "Ghost"
 	set name = "T-ray view"
 	set desc = ""
 	set hidden = 1
@@ -1217,7 +1400,16 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 				to_chat(ui.user, span_notice("That target is protected from ghost orbit."))
 				return TRUE
 
+			//A second click on the same target cancels instead of starting again.
+			if(owner.orbiting_ref == ref)
+				owner.orbiting?.end_orbit(owner)
+				SStgui.update_uis(src)
+				return TRUE
+
 			owner.ManualFollow(target)
+			owner.reset_perspective(null)
+			if(params["auto_observe"])
+				owner.do_observe(target)
 			SStgui.update_uis(src)
 			return TRUE
 
@@ -1397,8 +1589,8 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		return list("priority" = 11, "group" = "major", "label" = "Ancillae Vampire")
 	if(istype(A, /datum/antagonist/vampire/licker))
 		return list("priority" = 12, "group" = "major", "label" = "Lesser Vampire")
-	if(istype(A, /datum/antagonist/vampire/thinblood))
-		return list("priority" = 13, "group" = "major", "label" = "Thinblood Vampire")
+	if(istype(A, /datum/antagonist/vampire/fledgling))
+		return list("priority" = 13, "group" = "major", "label" = "Fledgling Vampire")
 	if(istype(A, /datum/antagonist/vampire))
 		var/datum/antagonist/vampire/V = A
 		if(V.generation >= GENERATION_METHUSELAH)
@@ -1446,7 +1638,7 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 		list("type" = /datum/antagonist/ascendant, "group" = "major", "priority" = 60),
 		list("type" = /datum/antagonist/dreamwalker, "group" = "major", "priority" = 61),
 		list("type" = /datum/antagonist/unbound_death_knight, "group" = "major", "priority" = 62),
-		list("type" = /datum/antagonist/zizo_knight, "group" = "major", "priority" = 63),
+		list("type" = /datum/antagonist/ukj_dark_itinerant, "group" = "major", "priority" = 63),
 		list("type" = /datum/antagonist/prebel/head, "group" = "minor", "priority" = 70),
 		list("type" = /datum/antagonist/prebel, "group" = "minor", "priority" = 71),
 		list("type" = /datum/antagonist/aspirant, "group" = "minor", "priority" = 72),
@@ -1511,6 +1703,8 @@ This is the proc mobs get to turn into a ghost. Forked from ghostize due to comp
 				entry["selection_color"] = selection_color
 		if(M.job)
 			entry["job"] = M.job
+		if(M.advjob) //Subclass, such as the one a Wretch or an Adventurer picks.
+			entry["subclass"] = M.advjob
 		if(isliving(M))
 			var/mob/living/L = M
 			if(L.maxHealth > 0)

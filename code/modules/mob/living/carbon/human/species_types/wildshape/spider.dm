@@ -11,7 +11,7 @@
 /mob/living/carbon/human/species/wildshape/spider/gain_inherent_skills()
 	. = ..()
 	if(src.mind)
-		src.adjust_skillrank(/datum/skill/combat/wrestling, 4, TRUE)
+		src.adjust_skillrank(/datum/skill/combat/wrestling, 3, TRUE)
 		src.adjust_skillrank(/datum/skill/combat/unarmed, 4, TRUE)
 		src.adjust_skillrank(/datum/skill/misc/swimming, 2, TRUE) //For the bog mainly
 		src.adjust_skillrank(/datum/skill/misc/athletics, 3, TRUE)
@@ -26,7 +26,9 @@
 
 		AddSpell(new /obj/effect/proc_holder/spell/self/spiderfangs)
 		AddSpell(new /obj/effect/proc_holder/spell/self/createhoney)
-		AddSpell(new /obj/effect/proc_holder/spell/self/weaveweb)
+		AddSpell(new /obj/effect/proc_holder/spell/self/spin_web)
+		AddSpell(new /obj/effect/proc_holder/spell/self/spin_silk_bed)
+		AddSpell(new /obj/effect/proc_holder/spell/targeted/weave_rescue_cocoon)
 		faction += "spiders" // It IS a spider
 		if (src.client.prefs?.wildshape_name)
 			real_name = "beespider ([stored_mob.real_name])"
@@ -50,12 +52,12 @@
 		TRAIT_ORGAN_EATER,
 		TRAIT_PIERCEIMMUNE, //Prevents weapon dusting and caltrop effects when killed/stepping on shards, also 8 legs.
 		TRAIT_LONGSTRIDER,
-		TRAIT_DODGEEXPERT,
 	)
 	inherent_biotypes = MOB_HUMANOID
 	no_equip = list(SLOT_SHIRT, SLOT_HEAD, SLOT_WEAR_MASK, SLOT_ARMOR, SLOT_GLOVES, SLOT_SHOES, SLOT_PANTS, SLOT_CLOAK, SLOT_BELT, SLOT_BACK_R, SLOT_BACK_L, SLOT_S_STORE)
 	nojumpsuit = 1
 	sexes = 1
+	changesource_flags = MIRROR_BADMIN | WABBAJACK | MIRROR_MAGIC | MIRROR_PRIDE | RACE_SWAP | SLIME_EXTRACT
 	offset_features = list(OFFSET_HANDS = list(0,2), OFFSET_HANDS_F = list(0,2))
 	organs = list(
 		ORGAN_SLOT_BRAIN = /obj/item/organ/brain,
@@ -114,9 +116,7 @@
 	attack_verb = list("bites", "pierces", "impales")
 	animname = "stab"
 	hitsound = "genslash"
-	penfactor = 20
-	candodge = TRUE
-	canparry = TRUE
+	penfactor = PEN_LIGHT
 	miss_text = "bites the air!"
 	miss_sound = "bluntswoosh"
 	item_d_type = "stab"
@@ -208,6 +208,7 @@
 	var/turf/T = get_turf(user)
 	playsound(T, pick('sound/vo/mobs/spider/speak (1).ogg','sound/vo/mobs/spider/speak (2).ogg','sound/vo/mobs/spider/speak (3).ogg','sound/vo/mobs/spider/speak (4).ogg'), 100, TRUE, -1)
 	new /obj/item/reagent_containers/food/snacks/rogue/honey/spider(T)
+	return TRUE
 
 /obj/effect/proc_holder/spell/self/weaveweb
 	name = "Weave Web"
@@ -221,3 +222,4 @@
 	var/turf/T = get_turf(user)
 	playsound(T, pick('sound/vo/mobs/spider/speak (1).ogg','sound/vo/mobs/spider/speak (2).ogg','sound/vo/mobs/spider/speak (3).ogg','sound/vo/mobs/spider/speak (4).ogg'), 100, TRUE, -1)
 	new /obj/structure/spider/stickyweb(T)
+	return TRUE

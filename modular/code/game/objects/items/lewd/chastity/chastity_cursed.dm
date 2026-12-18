@@ -31,9 +31,9 @@
 	if(wearer.chastity_device != src)
 		return FALSE
 
-	var/added = get_tally_increment_for_source(source)
+	var/added = max(1, get_tally_increment_for_source(source))
 	received_cum_count += added
-	var/tally_msg = added == 1 ? "A metal scraping sound is briefly heard, a tally mark suddenly appears on [wearer]'s chastity device." : "A metal scraping sound is briefly heard, two tally marks suddenly appear on [wearer]'s chastity device."
+	var/tally_msg = added == 1 ? "A metal scraping sound is briefly heard, a tally mark suddenly appears on [wearer]'s chastity device." : "A metal scraping sound is briefly heard, [added] tally marks suddenly appear on [wearer]'s chastity device."
 	for(var/mob/M in viewers(1, wearer))
 		to_chat(M, span_notice(tally_msg))
 	return TRUE
@@ -48,8 +48,6 @@
 /obj/item/chastity/proc/cleanup_cursed_binding(mob/living/carbon/human/H)
 	if(!chastity_cursed || !H)
 		return FALSE
-
-	reset_received_cum_count()
 
 	SEND_SIGNAL(H, COMSIG_CARBON_LOSE_CHASTITY, src)
 
@@ -135,8 +133,7 @@
 		chastity_feature.accessory_type = new_sprite_acc
 
 	// Force a visual refresh so genital sprites become visible when an opening is exposed.
-	H.update_body()
-	H.update_body_parts(TRUE)
+	H.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 
 	return TRUE
 
@@ -295,7 +292,7 @@
 		return FALSE
 	cursed_anal_open = !cursed_anal_open
 	apply_cursed_state(H)
-	playsound(H, cursed_anal_open ? 'sound/items/uncork.ogg' : 'sound/misc/mat/pop.ogg', 50, TRUE)
+	playsound_erp(H, cursed_anal_open ? 'sound/items/uncork.ogg' : 'sound/misc/mat/pop.ogg', 50, TRUE, travel = SOUND_TRAVEL_LEAKING)
 	to_chat(H, cursed_anal_open ? span_notice(pick_chastity_string("chastity_cursed_messages.json", "chastity_anal_open")) : span_warning(pick_chastity_string("chastity_cursed_messages.json", "chastity_anal_closed")))
 	log_cursed_chastity_command(H, CHASTITY_LOG_ANAL, "open=[cursed_anal_open]")
 	return TRUE
@@ -310,7 +307,7 @@
 		return TRUE
 	cursed_anal_open = new_state
 	apply_cursed_state(H)
-	playsound(H, cursed_anal_open ? 'sound/items/uncork.ogg' : 'sound/misc/mat/pop.ogg', 50, TRUE)
+	playsound_erp(H, cursed_anal_open ? 'sound/items/uncork.ogg' : 'sound/misc/mat/pop.ogg', 50, TRUE, travel = SOUND_TRAVEL_LEAKING)
 	to_chat(H, cursed_anal_open ? span_notice(pick_chastity_string("chastity_cursed_messages.json", "chastity_anal_open")) : span_warning(pick_chastity_string("chastity_cursed_messages.json", "chastity_anal_closed")))
 	log_cursed_chastity_command(H, CHASTITY_LOG_ANAL, "open=[cursed_anal_open] changed=TRUE")
 	return TRUE

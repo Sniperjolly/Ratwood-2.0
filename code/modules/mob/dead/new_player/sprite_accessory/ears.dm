@@ -3,6 +3,16 @@
 	icon = 'icons/mob/sprite_accessory/ears/ears.dmi'
 	color_key_name = "Ears"
 	relevant_layers = list(BODY_ADJ_LAYER, BODY_FRONT_LAYER)
+	var/can_flick = FALSE
+
+/datum/sprite_accessory/ears/get_icon_state(obj/item/organ/organ, obj/item/bodypart/bodypart, mob/living/carbon/owner)
+	if(!can_flick)
+		return ..()
+	var/obj/item/organ/ears/ear_organ = organ
+	if(!owner || !ear_organ.is_flicking)
+		return ..()
+	if(ear_organ.is_flicking && can_flick)
+		return "[icon_state]_flick"
 
 /datum/sprite_accessory/ears/is_visible(obj/item/organ/organ, obj/item/bodypart/bodypart, mob/living/carbon/owner)
 	return is_human_part_visible(owner, HIDEEARS)
@@ -92,6 +102,7 @@
 /datum/sprite_accessory/ears/elf
 	name = "Elf"
 	icon_state = "elf"
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/elephant
 	name = "Elephant"
@@ -102,6 +113,22 @@
 	icon_state = "fennec"
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
+
+/datum/sprite_accessory/ears/big/fennec
+	icon_state = "fenbig"
+	name = "Fennec (Big)"
+	color_keys = 3
+	color_key_names = list("Ears", "Inner", "Fluff")
+	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
+
+/datum/sprite_accessory/ears/big/fennec_bigger
+	icon_state = "fenbig2"
+	name = "Fennec (Bigger)"
+	color_keys = 3
+	color_key_names = list("Ears", "Inner", "Fluff")
+	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/fish
 	name = "Fish"
@@ -169,6 +196,7 @@
 	color_keys = 3
 	color_key_names = list("Ears", "Inner", "Tips")
 	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/pede
 	name = "Scolipede"
@@ -260,6 +288,22 @@
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
 
+/datum/sprite_accessory/ears/wispy
+	name = "Wispy Headwings"
+	icon_state = "wispy"
+	color_keys = 2
+	color_key_names = list("Wings", "Tips")
+	default_colors = list("#EAEAEA", "#EAEAEA")
+	relevant_layers = list(BODY_ADJ_LAYER, BODY_FRONT_LAYER)
+
+/datum/sprite_accessory/ears/small
+	name = "Small Headwings"
+	icon_state = "small"
+	color_keys = 2
+	color_key_names = list("Wings", "Tips")
+	default_colors = list("#EAEAEA", "#EAEAEA")
+	relevant_layers = list(BODY_ADJ_LAYER, BODY_FRONT_LAYER)
+
 /datum/sprite_accessory/ears/lunasune
 	name = "Lunasune"
 	icon_state = "lunasune"
@@ -296,12 +340,21 @@
 	icon = 'icons/mob/sprite_accessory/elf.dmi'
 	icon_state = "elf"
 	color_key_defaults = list(KEY_SKIN_COLOR)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/elfw
 	name = "Elf (Wood)"
 	icon = 'icons/mob/sprite_accessory/elf.dmi'
 	icon_state = "elfw"
 	color_key_defaults = list(KEY_SKIN_COLOR)
+	can_flick = TRUE
+
+/datum/sprite_accessory/ears/elfshort
+	name = "Elf (Short)"
+	icon = 'icons/mob/sprite_accessory/elf.dmi'
+	icon_state = "elfshort"
+	color_key_defaults = list(KEY_SKIN_COLOR)
+	can_flick = FALSE
 
 /datum/sprite_accessory/ears/halforc
 	name = "Half Orc"
@@ -343,6 +396,7 @@
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
 	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/big/acrador_short
 	icon_state = "acrador_short"
@@ -350,6 +404,7 @@
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
 	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/big/sandfox_large
 	icon_state = "sandfox"
@@ -357,6 +412,7 @@
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
 	relevant_layers = list(BODY_ADJ_LAYER)
+	can_flick = TRUE
 
 /datum/sprite_accessory/ears/lynx
 	name = "Lynx"
@@ -370,6 +426,13 @@
 	icon_state = "m_ears_shadekin"
 	color_keys = 2
 	color_key_names = list("Ears", "Inner")
+	relevant_layers = list(BODY_ADJ_LAYER, BODY_FRONT_LAYER)
+
+/datum/sprite_accessory/ears/four_ears
+	name = "Four Ears"
+	icon_state = "four_ears"
+	color_keys = 2
+	color_key_names = list("Ears", "Details")
 	relevant_layers = list(BODY_ADJ_LAYER, BODY_FRONT_LAYER)
 
 /datum/sprite_accessory/ears/shadekin/band_left

@@ -36,8 +36,8 @@
 	neck = /obj/item/clothing/neck/roguetown/chaincoif/iron
 	gloves = /obj/item/clothing/gloves/roguetown/plate/iron
 	wrists = /obj/item/clothing/wrists/roguetown/splintarms/iron
-	pants = /obj/item/clothing/under/roguetown/splintlegs/iron
-
+	pants = /obj/item/clothing/under/roguetown/chainlegs/hose/dyeable/ducal
+	beltl = /obj/item/rogueweapon/mace/cudgel
 	H.adjust_blindness(-3)
 	if(H.mind)
 		var/weapons = list("Stunmace & Shield","Maul - 14STR Minimum")
@@ -62,7 +62,7 @@
 		/obj/item/reagent_containers/glass/bottle/rogue/beer = 1,
 		)
 
-	H.verbs |= /mob/proc/haltyell
+	add_verb(H, /mob/proc/haltyell)
 
 //All iron exclusive, as with the armour.
 	if(H.mind)

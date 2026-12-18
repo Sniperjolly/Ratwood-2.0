@@ -1,7 +1,6 @@
 SUBSYSTEM_DEF(job)
 	name = "Jobs"
-	init_order = INIT_ORDER_JOBS
-	flags = SS_NO_FIRE
+	ss_flags = SS_NO_FIRE
 
 	var/list/occupations = list()		//List of all jobs
 	var/list/datum/job/name_occupations = list()	//Dict of all jobs, keys are titles
@@ -15,12 +14,13 @@ SUBSYSTEM_DEF(job)
 	var/overflow_role = "Fuckyou"
 	var/list/level_order = list(JP_HIGH,JP_MEDIUM,JP_LOW)
 
-/datum/controller/subsystem/job/Initialize(timeofday)
+/datum/controller/subsystem/job/Initialize()
 	SSmapping.HACK_LoadMapConfig()
 	if(!occupations.len)
 		SetupOccupations()
 	set_overflow_role(CONFIG_GET(string/overflow_job))
-	return ..()
+	build_townie_contract_gate_exempt_cache() // AP Quest 2: cache townie-gate-exempt role names
+	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/job/proc/set_overflow_role(new_overflow_role)
 	var/datum/job/new_overflow = GetJob(new_overflow_role)
@@ -418,6 +418,28 @@ SUBSYSTEM_DEF(job)
 	//Shuffle players and jobs
 	unassigned = shuffle(unassigned)
 
+	for(var/level in level_order)
+		for(var/mob/dead/new_player/player in unassigned)
+			var/hi_tier = FALSE
+			for(var/pref_title in player.client.prefs.job_preferences)
+				if(player.client.prefs.job_preferences[pref_title] > level)
+					hi_tier = TRUE
+					break
+			if(hi_tier)
+				continue
+			for(var/job_title in GLOB.villain_positions)
+				var/datum/job/villain_job = GetJob(job_title)
+				if(!villain_job || villain_job.current_positions + SSgamemode.count_queued_villains(job_title) >= villain_job.spawn_positions)
+					continue
+				if(player.client.prefs.job_preferences[job_title] != level)
+					continue
+				if(is_banned_from(player.ckey, job_title))
+					continue
+				SSgamemode.queued_villains[player.ckey] = job_title
+				unassigned -= player
+				player.ready = PLAYER_NOT_READY
+				break
+
 	HandleFeedbackGathering()
 
 	//People who wants to be the overflow role, sure, go on.
@@ -464,6 +486,9 @@ SUBSYSTEM_DEF(job)
 			// Loop through all jobs
 			for(var/datum/job/job in shuffledoccupations) // SHUFFLE ME BABY
 				if(!job)
+					continue
+
+				if(job.title in GLOB.villain_positions) //handled above
 					continue
 
 				if(is_banned_from(player.ckey, job.title))
@@ -604,7 +629,7 @@ SUBSYSTEM_DEF(job)
 
 				if(job.plevel_req > player.client.patreonlevel())
 					continue
-					
+
 				#ifdef USES_PQ
 				if(!isnull(job.min_pq) && (get_playerquality(player.ckey) < job.min_pq) && level != JP_LOW) //since its required people on low can roll for it
 					continue
@@ -960,7 +985,7 @@ SUBSYSTEM_DEF(job)
 	if(!length(job.vice_restrictions))
 		return FALSE
 
-	// Check new vice system (vice1-vice5)
+	// Check new vice system (vice1-vice6)
 	if(prefs.vice1?.type in job.vice_restrictions)
 		return TRUE
 	if(prefs.vice2?.type in job.vice_restrictions)
@@ -971,11 +996,13 @@ SUBSYSTEM_DEF(job)
 		return TRUE
 	if(prefs.vice5?.type in job.vice_restrictions)
 		return TRUE
-	
+	if(prefs.vice6?.type in job.vice_restrictions)
+		return TRUE
+
 	// Legacy charflaw check
 	if(prefs.charflaw?.type in job.vice_restrictions)
 		return TRUE
-	
+
 	return FALSE
 
 /datum/controller/subsystem/job/proc/should_use_towner_spawn(mob/living/carbon/human/H, client/fallback_client)
@@ -994,10 +1021,7 @@ SUBSYSTEM_DEF(job)
 	if(!P)
 		return FALSE
 
-	if(istype(P.virtue, /datum/virtue/utility/resident))
-		return TRUE
-
-	if(P.statpack?.name == "Virtuous" && istype(P.virtuetwo, /datum/virtue/utility/resident))
+	if(P.has_quirk(/datum/quirk/resident))
 		return TRUE
 
 	return FALSE
@@ -1072,7 +1096,7 @@ SUBSYSTEM_DEF(job)
 	if(!istype(get_area(T), /area/rogue/indoors/town/tavern))
 		return FALSE
 
-	var/map_name = SSmapping?.config?.map_name
+	var/map_name = SSmapping?.current_map?.map_name
 	if(map_name == "Dun Manor")
 		if(T.z != 3 || T.y <= 70)
 			return FALSE

@@ -20,6 +20,7 @@
 							/obj/structure/flora/ausbushes/ppflowers = 0.1,
 							/obj/structure/flora/ausbushes/ywflowers = 0.1,
 							/obj/item/natural/stone = 1,
+							/obj/structure/quicksand = 4,
 							/obj/item/natural/rock = 1,
 							/obj/item/magic/artifact = 0.1,
 							/obj/structure/leyline = 0.05,
@@ -29,6 +30,7 @@
 							/obj/structure/flora/roguegrass/herb/random = 0.5,
 							/obj/structure/deadbodyrandom/low = 0.7,
 							/obj/effect/decal/remains/bear = 0.3,
+							/obj/effect/landmark/hunting_spawner = 0.5,
 							/obj/structure/flora/roguegrass/desertgrass = 1)
 	// spawnableTurfs = list(/turf/open/floor/rogue/dirt/road=2,
 	// 					/turf/open/water/swamp=2,)
@@ -57,10 +59,12 @@
 							/obj/item/magic/manacrystal = 0.1,
 							/obj/structure/closet/dirthole/closed/loot = 0.5,
 							/obj/structure/flora/roguegrass/swampweed = 0.5,
+							/obj/structure/flora/roguegrass/pyroclasticflowers = 0.5,
 							/obj/structure/flora/roguegrass/herb/random = 2,
 							/obj/effect/decal/remains/bear = 0.5,
 							/obj/effect/decal/remains/human = 0.3,
-							/obj/structure/zizo_bane = 0.5,)
+							/obj/structure/zizo_bane = 0.5,
+							/obj/effect/landmark/hunting_spawner = 1,)
 	// spawnableTurfs = list(/turf/open/floor/rogue/dirt/road=2,
 	// 					/turf/open/water/swamp=2,)
 	allowed_areas = list(/area/rogue/outdoors/desert, /area/rogue/outdoors/desertdeep, /area/rogue/outdoors/town/grove)

@@ -21,13 +21,20 @@
 	crossfire = TRUE
 	fueluse = 0
 	no_refuel = TRUE
+	max_integrity = 200
+	can_damage = TRUE
+	flags_1 = NONE
+	heat_level = 4
+	point_ambience_category = /datum/point_ambience_category/fire
+	/// Slightly quieter than the category's full-sized fire
+	point_ambience_volume_scale = 0.9
 
 /obj/machinery/light/rogue/firebowl/CanPass(atom/movable/mover, turf/target)
 	if(istype(mover) && (mover.pass_flags & PASSTABLE))
 		return 1
 	if(mover.throwing)
 		return 1
-	if(locate(/obj/structure/table) in get_turf(mover))
+	if(has_table_surface(get_turf(mover)))
 		return 1
 	return !density
 
@@ -36,23 +43,25 @@
 	if(.)
 		return
 
-	if(on)
-		var/mob/living/carbon/human/H = user
+	if(!on)
 
-		if(istype(H))
-			H.visible_message("<span class='info'>[H] warms [user.p_their()] hand over the fire.</span>")
-
-			if(do_after(H, 15, target = src) && H.bodytemperature < BODYTEMP_HEAT_DAMAGE_LIMIT - 75)
-				H.adjust_bodytemperature(75)
-		return TRUE //fires that are on always have this interaction with lmb unless its a torch
-
-	else
 		if(icon_state == "[base_state]over")
 			user.visible_message("<span class='notice'>[user] starts to pick up [src]...</span>", \
 				"<span class='notice'>I start to pick up [src]...</span>")
 			if(do_after(user, 30, target = src))
 				icon_state = "[base_state]0"
 			return
+
+/obj/machinery/light/rogue/firebowl/attack_right(mob/user)	// warm your hands a little at a more accessible spot than fireplaces
+	if(isliving(user))
+		var/mob/living/L = user
+		if(on)
+			L.visible_message(span_info("[user] starts to warm their hands."), span_info("You warm your hands."))
+			if(do_after(L, 4 SECONDS, target = src))
+				if(L.bodytemperature < BODYTEMP_NORMAL_MIN)
+					L.adjust_bodytemperature(10)
+		return
+
 
 /obj/machinery/light/rogue/firebowl/off
 	icon_state = "stonefire0"
@@ -64,11 +73,13 @@
 	icon_state = "stumpfire1"
 	base_state = "stumpfire"
 	desc = "Somewhat crude, but it lights the long winding paths throughout the land."
+	max_integrity = 100
 
 /obj/machinery/light/rogue/firebowl/church
 	desc = "A wide metal bowl mounted on a stand for a healthy roaring flame."
 	icon_state = "churchfire1"
 	base_state = "churchfire"
+	max_integrity = 100
 
 /obj/machinery/light/rogue/firebowl/church/off
 	icon_state = "churchfire0"
@@ -86,6 +97,10 @@
 	cookonme = FALSE
 	crossfire = FALSE
 	density = FALSE
+	max_integrity = 100
+	heat_level = 3
+	/// Torch ambience for the smaller flame
+	point_ambience_category = /datum/point_ambience_category/torch
 
 
 /obj/machinery/light/rogue/firebowl/standing/blue
@@ -145,6 +160,7 @@
 /obj/machinery/light/rogue/campfire/fireplace
 	name = "fireplace"
 	desc = "A warm fire dances between a pile of half-burnt logs upon a bed of glowing embers."
+	can_support_spit = FALSE
 	icon_state = "wallfire1"
 	base_state = "wallfire"
 	light_outer_range = 4 //slightly weaker than a torch
@@ -154,6 +170,7 @@
 	crossfire = FALSE
 	healing_range = 2
 	stamina_status_effect = /datum/status_effect/buff/campfire_stamina/fireplace
+	heat_level = 6
 
 /obj/machinery/light/rogue/campfire/fireplace/attack_right(mob/user)
 	if(isliving(user) && on)
@@ -314,6 +331,11 @@
 	layer = TABLE_LAYER
 	cookonme = FALSE
 
+/obj/machinery/light/rogue/candle/floorcandle/OnCrafted(dirin)
+	..() // Base candles offset via pixel x/y, which doesn't handle nicely with floor candles - this resets the offset, so they are placed next the the crafter.
+	pixel_x = 0
+	pixel_y = 0
+
 /obj/machinery/light/rogue/candle/floorcandle/alt
 	icon_state = "floorcandlee1"
 	base_state = "floorcandlee"
@@ -337,7 +359,7 @@
 	var/obj/item/flashlight/flare/torch/torchy
 	fueluse = FALSE //we use the torch's fuel
 	no_refuel = TRUE
-	soundloop = null
+	point_ambience_category = /datum/point_ambience_category/torch
 	crossfire = FALSE
 	plane = GAME_PLANE_UPPER
 	cookonme = FALSE
@@ -370,6 +392,11 @@
 	torchy.spark_act()
 	torchy.weather_resistant = TRUE
 	. = ..()
+
+/obj/machinery/light/rogue/torchholder/Destroy()
+	if(torchy)
+		QDEL_NULL(torchy)
+	return ..()
 
 /obj/machinery/light/rogue/torchholder/OnCrafted(dirin, user)
 	dirin = turn(dirin, 180)
@@ -406,6 +433,8 @@
 		on = FALSE
 		set_light(0)
 		update_icon()
+		// Torch removal bypasses update(). Refresh index membership explicitly
+		update_point_ambience()
 		playsound(src.loc, 'sound/foley/torchfixturetake.ogg', 70)
 
 /obj/machinery/light/rogue/torchholder/update_icon()
@@ -502,10 +531,10 @@
 	climb_offset = 14
 	on = FALSE
 	cookonme = TRUE
-	soundloop = /datum/looping_sound/fireloop
+	point_ambience_category = /datum/point_ambience_category/fire
+	heat_level = 3
 	var/obj/item/attachment = null
-	var/obj/item/food = null
-	var/mob/living/carbon/human/lastuser
+	var/datum/weakref/lastuser
 	var/datum/looping_sound/boilloop/boilloop
 
 /obj/machinery/light/rogue/hearth/Initialize(mapload)
@@ -517,7 +546,7 @@
 		return 1
 	if(mover.throwing)
 		return 1
-	if(locate(/obj/structure/table) in get_turf(mover))
+	if(has_table_surface(get_turf(mover)))
 		return 1
 	else
 		return !density
@@ -526,8 +555,8 @@
 	. = ..()
 	if(attachment)
 		if(istype(attachment, /obj/item/cooking/pan))
-			if(food)
-				. += "There's \a [attachment.name] on it with \a [food.name] in it."
+			if(length(attachment.contents))
+				. += "There's \a [attachment.name] on it with [english_list(attachment.contents)] in it."
 			else
 				. += "There's \a [attachment.name] on it."
 		else if(istype(attachment, /obj/item/reagent_containers/glass/bucket/pot))
@@ -545,17 +574,17 @@
 		to_chat(user, span_info("I fan the flame on [src].")) // Until line combine is on by default gotta do this to avoid spam
 		try_cook(cooktime_divisor)
 
-/obj/machinery/light/rogue/hearth/attackby(obj/item/W, mob/living/user, params)
-	lastuser = user // For processing food
-	var/datum/skill/craft/cooking/cs = lastuser?.get_skill_level(/datum/skill/craft/cooking)
-	var/cooktime_divisor = get_cooktime_divisor(cs)
+/obj/machinery/light/rogue/hearth/attackby(obj/item/attacking_item, mob/living/user, params)
+	lastuser = WEAKREF(user) // For processing food
+	var/datum/skill/craft/cooking/cooking_skill = user?.get_skill_level(/datum/skill/craft/cooking)
+	var/cooktime_divisor = get_cooktime_divisor(cooking_skill)
 
 	if(!attachment)
-		if(istype(W, /obj/item/cooking/pan) || istype(W, /obj/item/reagent_containers/glass/bucket/pot ) || istype(W, /obj/item/reagent_containers/glass/crucible))
+		if(istype(attacking_item, /obj/item/cooking/pan) || istype(attacking_item, /obj/item/reagent_containers/glass/bucket/pot ) || istype(attacking_item, /obj/item/reagent_containers/glass/crucible))
 			playsound(get_turf(user), 'sound/foley/dropsound/shovel_drop.ogg', 40, TRUE, -1)
-			attachment = W
-			user.doUnEquip(W)
-			W.forceMove(src)
+			attachment = attacking_item
+			user.doUnEquip(attacking_item)
+			attacking_item.forceMove(src)
 			update_icon()
 			return
 	else
@@ -565,57 +594,46 @@
 				to_chat(user, span_warning("The crucible is too hot to add ingots! Wait for it to cool down."))
 				return
 
-			if(istype(W, /obj/item/ingot/iron) || istype(W, /obj/item/ingot/steel))
+			if(istype(attacking_item, /obj/item/ingot/iron) || istype(attacking_item, /obj/item/ingot/steel))
 				if(crucible.get_total_ingots() >= crucible.max_ingots)
 					to_chat(user, span_warning("The crucible is full."))
 					return
 
 				user.visible_message(span_info("[user] places an ingot into the crucible."))
 				if(do_after(user, 10, target = src))
-					var/ingot_type = W.type
+					var/ingot_type = attacking_item.type
 					if(crucible.add_ingot(ingot_type, user) > 0)
-						qdel(W)
+						qdel(attacking_item)
 				return
-		if(istype(W, /obj/item/reagent_containers/glass/bowl))
+		if(istype(attacking_item, /obj/item/reagent_containers/glass/bowl))
 			to_chat(user, "<span class='notice'>Remove the pot from the hearth first.</span>")
 			return
 		if(istype(attachment, /obj/item/cooking/pan))
-			if(W.type in subtypesof(/obj/item/reagent_containers/food/snacks))
-				var/obj/item/reagent_containers/food/snacks/S = W
-				if(istype(W, /obj/item/reagent_containers/food/snacks/egg)) // added
-					if(W.icon_state != "rawegg")
-						playsound(get_turf(user), 'modular/Neu_Food/sound/eggbreak.ogg', 100, TRUE, -1)
-						sleep(25) // to get egg crack before frying hiss
-						W.icon_state = "rawegg" // added
-				if(!food)
-					S.forceMove(src)
-					food = S
-					update_icon()
+			var/obj/item/cooking/pan/frying_pan = attachment
+			if(frying_pan.place_food(attacking_item, user))
+				if(attacking_item.loc == frying_pan)
 					playsound(src.loc, 'sound/misc/frying.ogg', 80, FALSE, extrarange = 5)
-					return
-			if(W.type in subtypesof(/obj/item/seeds))
-				var/obj/item/seeds/S = W
-				if(!food)
-					S.forceMove(src)
-					food = S
-					update_icon()
-					playsound(src.loc, 'sound/misc/frying.ogg', 80, FALSE, extrarange = 5)
-					return
+				return
 // Stew + Deep Frying code - refactored!!
 		else if(istype(attachment, /obj/item/reagent_containers/glass/bucket/pot))
-			var/obj/item/reagent_containers/glass/bucket/pot = attachment
-			if(istype(W, /obj/item/reagent_containers/food/snacks))
-				var/obj/item/reagent_containers/food/snacks/S = W
-				if(S.fat_yield)
+			var/obj/item/reagent_containers/glass/bucket/pot/pot = attachment
+			// Over a lit fire, fruit goes through the stew recipes instead
+			if(!on && pot.reagents.chem_temp < MIN_STEW_TEMPERATURE && pot.try_make_juice(attacking_item, user))
+				return
+			if(pot.try_make_lemonade(attacking_item, user))
+				return
+			if(istype(attacking_item, /obj/item/reagent_containers/food/snacks))
+				var/obj/item/reagent_containers/food/snacks/snack = attacking_item
+				if(snack.fat_yield)
 					if(pot.reagents.has_reagent(/datum/reagent/water))
 						to_chat(user, span_warning("You can't render fat in a pot with water!"))
 						return
 					if(do_after(user, 2 SECONDS / cooktime_divisor, target = src))
-						user.visible_message(span_info("[user] melts [S] in the pot.</span>"))
-						qdel(S)
-						pot.reagents.add_reagent(/datum/reagent/consumable/oil/tallow, S.fat_yield)
+						user.visible_message(span_info("[user] melts [snack] in the pot.</span>"))
+						qdel(snack)
+						pot.reagents.add_reagent(/datum/reagent/consumable/oil/tallow, snack.fat_yield)
 						return
-				if(pot.reagents.has_reagent(/datum/reagent/consumable/oil/tallow) && S.deep_fried_type)
+				if(pot.reagents.has_reagent(/datum/reagent/consumable/oil/tallow) && snack.deep_fried_type)
 					if(!pot.reagents.has_reagent(/datum/reagent/consumable/oil/tallow, OIL_CONSUMED))
 						to_chat(user, span_notice("Not enough tallow."))
 						return
@@ -623,15 +641,31 @@
 						to_chat(user, span_warning("You can't deep fry in a pot with water!"))
 						return
 					if(do_after(user, DEEP_FRY_TIME / cooktime_divisor, target = src))
-						user.visible_message(span_info("[user] deep fries [S] in the pot.</span>"))
+						user.visible_message(span_info("[user] deep fries [snack] in the pot.</span>"))
 						add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
-						new S.deep_fried_type(src.loc)
-						qdel(S)
+						new snack.deep_fried_type(src.loc)
+						qdel(snack)
 						pot.reagents.remove_reagent(/datum/reagent/consumable/oil/tallow, OIL_CONSUMED)
 						return
-			for(var/datum/stew_recipe/R in GLOB.stew_recipes)
-				for(var/I in R.inputs)
-					if(istype(W, I))
+				if(snack.boiled_type)
+					if(!pot.reagents.has_reagent(/datum/reagent/water, VOLUME_PER_BOIL))
+						to_chat(user, span_notice("Not enough water."))
+						return
+					if(pot.reagents.chem_temp < MIN_STEW_TEMPERATURE)
+						to_chat(user, span_notice("[pot] isn't boiling!"))
+						return
+					if(do_after(user, DEEP_FRY_TIME / cooktime_divisor, target = src))
+						if(QDELETED(snack) || QDELETED(pot) || pot != attachment || !pot.reagents.has_reagent(/datum/reagent/water, VOLUME_PER_BOIL))
+							return
+						user.visible_message(span_info("[user] boils [snack] in the pot."))
+						add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
+						new snack.boiled_type(loc)
+						qdel(snack)
+						pot.reagents.remove_reagent(/datum/reagent/water, VOLUME_PER_BOIL)
+					return
+			for(var/datum/stew_recipe/stew in GLOB.stew_recipes)
+				for(var/stew_input in stew.inputs)
+					if(istype(attacking_item, stew_input))
 						if(!pot.reagents.has_reagent(/datum/reagent/water, VOLUME_PER_STEW_COOK + VOLUME_PER_STEW_COOK_AFTER))
 							to_chat(user, span_notice("Not enough water."))
 							return
@@ -639,15 +673,15 @@
 							to_chat(user, span_notice("[pot] isn't boiling!</span>"))
 							return
 						if(do_after(user, 2 SECONDS / cooktime_divisor, target = src))
-							user.visible_message(span_info("[user] places [W] into the pot.</span>"))
+							user.visible_message(span_info("[user] places [attacking_item] into the pot.</span>"))
 							add_sleep_experience(user, /datum/skill/craft/cooking, user.STAINT)
-							qdel(W)
+							qdel(attacking_item)
 							playsound(src.loc, 'sound/items/Fish_out.ogg', 20, TRUE)
 							pot.reagents.remove_reagent(/datum/reagent/water, VOLUME_PER_STEW_COOK)
-							sleep(R.cooktime / cooktime_divisor)
+							sleep(stew.cooktime / cooktime_divisor)
 							playsound(src, "bubbles", 30, TRUE)
 							pot.reagents.remove_reagent(/datum/reagent/water, VOLUME_PER_STEW_COOK_AFTER) // Remove water first prevent overfill
-							pot.reagents.add_reagent(R.output, VOLUME_PER_STEW_COOK + VOLUME_PER_STEW_COOK_AFTER)
+							pot.reagents.add_reagent(stew.output, VOLUME_PER_STEW_COOK + VOLUME_PER_STEW_COOK_AFTER)
 							return
 	. = ..()
 
@@ -658,15 +692,30 @@
 	icon_state = "[base_state][on]"
 	if(attachment)
 		if(istype(attachment, /obj/item/cooking/pan) || istype(attachment, /obj/item/reagent_containers/glass/bucket/pot)  || istype(attachment, /obj/item/reagent_containers/glass/crucible))
-			var/obj/item/I = attachment
-			I.pixel_x = 0
-			I.pixel_y = 0
-			add_overlay(new /mutable_appearance(I))
-			if(food)
-				I = food
-				I.pixel_x = 0
-				I.pixel_y = 0
-				add_overlay(new /mutable_appearance(I))
+			var/obj/item/cookware = attachment
+			cookware.pixel_x = 0
+			cookware.pixel_y = 0
+			add_overlay(new /mutable_appearance(cookware))
+
+/// Takes the pan, pot or crucible off the hearth and puts it in the user's hand. Food stays in the pan.
+/obj/machinery/light/rogue/hearth/proc/take_attachment(mob/user)
+	if(!attachment)
+		return FALSE
+	SEND_SIGNAL(attachment, COMSIG_TRY_STORAGE_HIDE_ALL)
+	if(!user.put_in_active_hand(attachment))
+		attachment.forceMove(user.loc)
+	attachment = null
+	boilloop.stop()
+	update_icon()
+	return TRUE
+
+/obj/machinery/light/rogue/hearth/MiddleClick(mob/user, params)
+	. = ..()
+	if(.)
+		return
+	if(user.incapacitated() || !user.CanReach(src))
+		return
+	return take_attachment(user)
 
 /obj/machinery/light/rogue/hearth/attack_hand(mob/user)
 	. = ..()
@@ -674,36 +723,24 @@
 		return
 
 	if(attachment)
-		if(istype(attachment, /obj/item/cooking/pan))
-			if(food)
-				if(!user.put_in_active_hand(food))
-					food.forceMove(user.loc)
-				food = null
-				update_icon()
-			else
-				if(!user.put_in_active_hand(attachment))
-					attachment.forceMove(user.loc)
-				attachment = null
-				update_icon()
-		if(istype(attachment, /obj/item/reagent_containers/glass/bucket/pot) || istype(attachment, /obj/item/reagent_containers/glass/crucible))
-			if(!user.put_in_active_hand(attachment))
-				attachment.forceMove(user.loc)
-			attachment = null
-			update_icon()
-			boilloop.stop()
+		if(istype(attachment, /obj/item/cooking/pan) && length(attachment.contents))
+			SEND_SIGNAL(attachment, COMSIG_TRY_STORAGE_SHOW, user)
+			return TRUE
+		take_attachment(user)
 	else
 		if(on)
-			var/mob/living/carbon/human/H = user
-			if(istype(H))
-				H.visible_message("<span class='info'>[H] warms [user.p_their()] hand over the fire.</span>")
+			var/mob/living/carbon/human/human_user = user
+			if(istype(human_user))
+				human_user.visible_message("<span class='info'>[human_user] warms [user.p_their()] hand over the fire.</span>")
 
-				if(do_after(H, 15, target = src) && H.bodytemperature < BODYTEMP_HEAT_DAMAGE_LIMIT - 75)
-					H.adjust_bodytemperature(75)
+				if(do_after(human_user, 15, target = src) && human_user.bodytemperature < BODYTEMP_HEAT_DAMAGE_LIMIT - 75)
+					human_user.adjust_bodytemperature(75)
 			return TRUE //fires that are on always have this interaction with lmb unless its a torch
 
 /obj/machinery/light/rogue/hearth/process()
 	// Edge case is that this depends on the last person to put the pan on the hearth and not the last person to put the food on the pan
-	var/datum/skill/craft/cooking/cs = lastuser?.get_skill_level(/datum/skill/craft/cooking)
+	var/mob/living/carbon/human/cook = lastuser?.resolve()
+	var/datum/skill/craft/cooking/cs = cook?.get_skill_level(/datum/skill/craft/cooking)
 	var/cooktime_divisor = get_cooktime_divisor(cs)
 
 	if(isopenturf(loc))
@@ -727,16 +764,14 @@
 			else if(!on)
 				crucible.cool_down(crucible.cool_rate)
 		if(istype(attachment, /obj/item/cooking/pan))
-			if(food)
-				var/obj/item/C = food.cooking(20 * cooktime_divisor, 20, src)
-				if(C)
-					qdel(food)
-					food = C
+			var/obj/item/cooking/pan/frying_pan = attachment
+			frying_pan.cook_contents(20 * cooktime_divisor, 20, src)
 		if(istype(attachment, /obj/item/reagent_containers/glass/bucket/pot))
 			if(attachment.reagents)
 				attachment.reagents.expose_temperature(400, 0.033)
 				if(attachment.reagents.chem_temp > MIN_STEW_TEMPERATURE)
-					boilloop.start()
+					if(!boilloop.is_active())
+						boilloop.start()
 				else
 					boilloop.stop()
 	update_icon()
@@ -749,6 +784,39 @@
 /obj/machinery/light/rogue/hearth/Destroy()
 	QDEL_NULL(boilloop)
 	. = ..()
+
+/obj/machinery/light/rogue/hearth/wooden_spit
+	name = "wooden spit"
+	desc = "A wooden spit set over a campfire. It can hold the same cookware as a hearth."
+	icon = 'icons/roguetown/misc/campfire_spit.dmi'
+	icon_state = "spit_1"
+	density = FALSE
+	fueluse = 15 MINUTES
+	max_integrity = 30
+
+/obj/machinery/light/rogue/hearth/wooden_spit/Initialize(mapload)
+	. = ..()
+	icon_state = "spit_[rand(1,4)]"
+
+/obj/machinery/light/rogue/hearth/wooden_spit/update_icon()
+	cut_overlays()
+	if(attachment)
+		var/obj/item/cookware = attachment
+		cookware.pixel_x = 0
+		cookware.pixel_y = 0
+		add_overlay(new /mutable_appearance(cookware))
+
+/obj/machinery/light/rogue/hearth/wooden_spit/OnCrafted(dirin, mob/user)
+	var/obj/machinery/light/rogue/campfire/fire = locate(/obj/machinery/light/rogue/campfire) in loc
+	var/greater_fire = fire?.spit_builds_dense
+	var/remaining_fuel = fire?.fueluse
+	. = ..()
+	if(greater_fire)
+		density = TRUE
+		max_integrity = 60
+	if(!isnull(remaining_fuel))
+		fueluse = remaining_fuel
+	update_icon()
 
 /obj/machinery/light/rogue/hearth/mobilestove // thanks to Reen and Ppooch for their help on this. If any of this is slopcode, its my slopcode, not theirs. They only made improvements.
 	name = "mobile stove"
@@ -766,33 +834,14 @@
 	no_refuel = TRUE
 	status = LIGHT_BURNED
 	crossfire = FALSE
-	soundloop = /datum/looping_sound/blank  //datum path is a blank.ogg
+	point_ambience_category = null // Silent, unlike the hearth it inherits from
 
 /obj/machinery/light/rogue/hearth/mobilestove/MiddleClick(mob/user, params)
 	. = ..()
 	if(.)
 		return
 
-	if(attachment)
-		if(istype(attachment, /obj/item/cooking/pan))
-			if(!food)
-				if(!user.put_in_active_hand(attachment))
-					attachment.forceMove(user.loc)
-				attachment = null
-				update_icon()
-				return
-			if(!user.put_in_active_hand(food))
-				food.forceMove(user.loc)
-			food = null
-			update_icon()
-			return
-		if(istype(attachment, /obj/item/reagent_containers/glass/bucket/pot))
-			if(!user.put_in_active_hand(attachment))
-				attachment.forceMove(user.loc)
-			attachment = null
-			update_icon()
-			boilloop.stop()
-	else
+	if(!attachment)
 		if(!on)
 			user.visible_message(span_notice("[user] begins packing up \the [src]."))
 			if(!do_after(user, 2 SECONDS, TRUE, src))
@@ -802,16 +851,16 @@
 			qdel(src)
 			return
 
-		var/mob/living/carbon/human/H = user
+		var/mob/living/carbon/human/human_user = user
 		if(!istype(user))
 			return
-		H.visible_message(span_notice("[user] begins packing up \the [src]. It's still hot!"))
-		if(!do_after(H, 40, target = src))
+		human_user.visible_message(span_notice("[user] begins packing up \the [src]. It's still hot!"))
+		if(!do_after(human_user, 40, target = src))
 			return
-		var/obj/item/bodypart/affecting = H.get_bodypart("[(user.active_hand_index % 2 == 0) ? "r" : "l" ]_arm")
-		to_chat(H, span_warning("HOT! I burned myself!"))
+		var/obj/item/bodypart/affecting = human_user.get_bodypart("[(user.active_hand_index % 2 == 0) ? "r" : "l" ]_arm")
+		to_chat(human_user, span_warning("HOT! I burned myself!"))
 		if(affecting && affecting.receive_damage( 0, 5 ))        // 5 burn damage
-			H.update_damage_overlays()
+			human_user.update_damage_overlays()
 		var/obj/item/mobilestove/new_mobilestove = new /obj/item/mobilestove(get_turf(src))
 		new_mobilestove.color = src.color
 		burn_out()
@@ -860,10 +909,18 @@
 	bulb_colour = "#da5e21"
 	cookonme = TRUE
 	max_integrity = 30
-	soundloop = /datum/looping_sound/fireloop
+	point_ambience_category = /datum/point_ambience_category/fire
+	/// Slightly quieter than the category's full-sized fire
+	point_ambience_volume_scale = 0.9
+	heat_level = 5
+	/// Whether a wooden spit can be constructed over this fire.
+	var/can_support_spit = TRUE
+	/// Whether a wooden spit constructed over this fire receives the greater-fire durability and density.
+	var/spit_builds_dense = FALSE
 	var/healing_range = 1
 	var/static/list/acceptable_beds = list(/obj/structure/bed, /obj/structure/flora/roguetree/stump, /obj/item/bedsheet)
 	var/datum/status_effect/buff/stamina_status_effect = /datum/status_effect/buff/campfire_stamina
+
 /obj/machinery/light/rogue/campfire/process()
 	..()
 	if(isopenturf(loc))
@@ -927,6 +984,8 @@
 		return TRUE //fires that are on always have this interaction with lmb unless its a torch
 
 /obj/machinery/light/rogue/campfire/densefire
+	can_support_spit = TRUE
+	spit_builds_dense = TRUE
 	icon_state = "densefire1"
 	base_state = "densefire"
 	desc = "A ring of stones offers the fire enough protection from the wind to keep the dark at bay and the body warm."
@@ -939,13 +998,14 @@
 	pass_flags = LETPASSTHROW
 	bulb_colour = "#eea96a"
 	max_integrity = 60
+	heat_level = 5
 
 /obj/machinery/light/rogue/campfire/densefire/CanPass(atom/movable/mover, turf/target)
 	if(istype(mover) && (mover.pass_flags & PASSTABLE))
 		return 1
 	if(mover.throwing)
 		return 1
-	if(locate(/obj/structure/table) in get_turf(mover))
+	if(has_table_surface(get_turf(mover)))
 		return 1
 	if(locate(/obj/machinery/light/rogue/firebowl) in get_turf(mover))
 		return 1
@@ -954,6 +1014,7 @@
 
 /obj/machinery/light/rogue/campfire/pyre
 	name = "pyre"
+	can_support_spit = FALSE
 	icon = 'icons/roguetown/misc/tallstructure.dmi'
 	icon_state = "pyre1"
 	base_state = "pyre"
@@ -966,6 +1027,8 @@
 	dir = NORTH
 	buckle_requires_restraints = 1
 	buckle_prevents_pull = 1
+	buckle_blocks_spells = TRUE
+	heat_level = 5
 
 
 /obj/machinery/light/rogue/campfire/pyre/post_buckle_mob(mob/living/M)
@@ -978,6 +1041,7 @@
 	M.reset_offsets("bed_buckle")
 
 /obj/machinery/light/rogue/campfire/longlived
+	can_support_spit = FALSE
 	fueluse = 180 MINUTES
 
 #undef MIN_STEW_TEMPERATURE

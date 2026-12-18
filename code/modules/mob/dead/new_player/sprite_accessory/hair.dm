@@ -289,6 +289,10 @@
 	name = "Fade (None)"
 	icon_state = "fade-none"
 
+/datum/sprite_accessory/hair/head/librarian
+	name = "Librarian"
+	icon_state = "librarian"
+
 /datum/sprite_accessory/hair/head/lowfade
 	name = "Fade (Low)"
 	icon_state = "fade-low"
@@ -577,6 +581,10 @@
 /datum/sprite_accessory/hair/head/ponytailwitcher
 	name = "Ponytail (Witcher)"
 	icon_state = "ponytail_witcher"
+
+/datum/sprite_accessory/hair/head/ponytailwitcheralt
+	name = "Ponytail (Witcher Alt)"
+	icon_state = "ponytail_witcheralt"
 
 /datum/sprite_accessory/hair/head/fringetail
 	name = "Ponytail (Fringe)"
@@ -1722,6 +1730,10 @@
 	name = "Reckless"
 	icon_state = "indigo_zap"
 
+/datum/sprite_accessory/hair/head/indigozapalt
+	name = "Reckless Alt"
+	icon_state = "indigo_zapalt"
+
 /datum/sprite_accessory/hair/head/rainbowdash
 	name = "Loyal"
 	icon_state = "rainbow_dash"
@@ -1741,6 +1753,10 @@
 /datum/sprite_accessory/hair/head/willow
 	name = "Willow"
 	icon_state = "willow"
+
+/datum/sprite_accessory/hair/head/aki
+	name = "Aki"
+	icon_state = "aki"
 
 /datum/sprite_accessory/hair/head/vulpkian
 	abstract_type = /datum/sprite_accessory/hair/head/vulpkian

@@ -6,10 +6,13 @@
 	mode = NPC_AI_IDLE
 	faction = list("neutral")
 	ambushable = FALSE
-	dodgetime = 30
+	dodgetime = 3 SECONDS
 	flee_in_pain = TRUE
 	possible_rmb_intents = list()
 	var/is_silent = TRUE /// Determines whether or not we will scream our funny lines at people.
+
+	//They'll try and use special attacks but more than likely fail in using them. These are peasants, after all. Unlike Highwaymen, which are more organized and can at least try smart attacks.
+	special_attacker = TRUE
 
 /* /mob/living/carbon/human/species/human/northern/militia/retaliate(mob/living/L)
 	var/newtarg = target
@@ -28,7 +31,6 @@
 
 /mob/living/carbon/human/species/human/northern/militia/Initialize(mapload)
 	. = ..()
-	set_species(/datum/species/human/northern)
 	addtimer(CALLBACK(src, PROC_REF(after_creation)), 1 SECONDS)
 	is_silent = TRUE
 
@@ -45,8 +47,7 @@
 	var/obj/item/organ/eyes/organ_eyes = getorgan(/obj/item/organ/eyes)
 	if(organ_eyes)
 		organ_eyes.eye_color = pick("27becc", "35cc27", "000000")
-	update_hair()
-	update_body()
+	queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 
 /mob/living/carbon/human/species/human/northern/militia/npc_idle()
 	if(m_intent == MOVE_INTENT_SNEAK)

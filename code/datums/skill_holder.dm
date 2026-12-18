@@ -30,16 +30,16 @@
 	return ensure_skills().print_levels(src)
 
 /mob/proc/get_mentor()
-	return ensure_skills().mentor
+	return ensure_skills().mentor?.resolve()
 
 /mob/proc/set_mentor(mob/living/carbon/human/M)
-	ensure_skills().mentor = M
+	ensure_skills().mentor = WEAKREF(M)
 
 /mob/proc/get_apprentice()
-	return ensure_skills().my_apprentice
+	return ensure_skills().my_apprentice?.resolve()
 
 /mob/proc/set_apprentice(mob/living/carbon/human/A)
-	ensure_skills().my_apprentice = A
+	ensure_skills().my_apprentice = WEAKREF(A)
 
 /datum/skill_holder
 	///our current host
@@ -52,8 +52,8 @@
 	COOLDOWN_DECLARE(level_up)
 	// Mentor & Apprentice system. Each person may only have one mentor and apprentice per round.
 	// This is used by the Take Apprentice spell.
-	var/mob/living/carbon/human/mentor = null
-	var/mob/living/carbon/human/my_apprentice = null
+	var/datum/weakref/mentor = null
+	var/datum/weakref/my_apprentice = null
 
 /datum/skill_holder/New()
 	. = ..()
@@ -67,8 +67,12 @@
 	. = ..()
 
 /datum/skill_holder/proc/set_current(mob/incoming)
+	if(current && current != incoming)
+		UnregisterSignal(current, COMSIG_MIND_TRANSFER)
 	current = incoming
-	RegisterSignal(incoming, COMSIG_MIND_TRANSFER, PROC_REF(transfer_skills))
+	if(!incoming)
+		return
+	RegisterSignal(incoming, COMSIG_MIND_TRANSFER, PROC_REF(transfer_skills), override = TRUE)
 	incoming.skills = src
 
 /datum/skill_holder/proc/transfer_skills(mob/source, mob/destination)
@@ -138,7 +142,7 @@
 	var/datum/skill/S = GetSkillRef(skill)
 	var/current_level = known_skills[S] || SKILL_LEVEL_NONE
 	var/proper_amt = current_level - amt
-	if(proper_amt >= 0)
+	if(proper_amt <= 0)
 		return
 	adjust_skillrank(skill, -proper_amt, silent)
 
@@ -262,6 +266,8 @@
 			level += 1
 		if(istype(S, /datum/skill/misc/music) && HAS_TRAIT(current, TRAIT_XYLIX))
 			level += 1
+	if(S.abstract_type == /datum/skill/combat && current?.has_status_effect(/datum/status_effect/rust))
+		level -= 2
 	level = clamp(level, SKILL_LEVEL_NONE, SKILL_LEVEL_LEGENDARY)
 	return level
 
@@ -356,7 +362,11 @@
 				if(sadv)
 					var/sleep_xp = sadv.get_sleep_xp(i.type)
 					var/needed_xp = sadv.get_requried_sleep_xp_for_skill(i.type, 1)
-					if(needed_xp > 0)
+					if(sleep_xp > needed_xp)
+						sleep_xp -= sadv.get_requried_sleep_xp_for_skill(i.type, 1)
+						needed_xp = sadv.get_requried_sleep_xp_for_skill(i.type, 2) - sadv.get_requried_sleep_xp_for_skill(i.type, 1)
+						percent = 100 + clamp(round(sleep_xp * 100 / needed_xp), 0, 200)
+					else
 						percent = clamp(round(sleep_xp * 100 / needed_xp), 0, 200)
 			else
 				// Below Apprentice, XP is tracked directly on skill_experience

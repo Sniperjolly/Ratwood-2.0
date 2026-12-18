@@ -70,7 +70,7 @@
 
 //For highlighting tracks
 /mob/living/carbon/human
-	var/mob/living/current_mark
+	var/datum/weakref/current_mark
 
 //Analysis levels depending on skillcheck during reveal.
 #define ANALYSIS_TERRIBLE 1
@@ -231,7 +231,7 @@
 //Handles value settings done for a track that need to be done.
 /obj/effect/track/proc/handle_creation(mob/living/track_source)
 	creator = track_source
-	RegisterSignal(track_source, COMSIG_PARENT_QDELETING, PROC_REF(clear_creator_reference), TRUE)
+	RegisterSignal(track_source, COMSIG_QDELETING, PROC_REF(clear_creator_reference), TRUE)
 	creation_time = world.time
 	track_source.get_track_info(src)
 	if(track_source.m_intent == MOVE_INTENT_SNEAK)
@@ -265,19 +265,19 @@
 	known_by[tracker] = competence
 	if(ishuman(tracker))
 		var/mob/living/carbon/human/H = tracker
-		if(HAS_TRAIT(tracker, TRAIT_SLEUTH) && H.current_mark == creator)
+		if(creator && H.current_mark?.resolve() == creator && (H.get_skill_level(/datum/skill/misc/tracking) >= SKILL_LEVEL_MASTER || HAS_TRAIT(H, TRAIT_PERFECT_TRACKER)))
 			if(!(tracker in highlighted))
 				real_icon_state = "tracks_marked"
 				real_image = image(icon, src, real_icon_state, ABOVE_OPEN_TURF_LAYER, original_dir)
 				LAZYADD(highlighted, tracker)
 		if(tracker.client)
 			tracker.client.images += real_image
-	RegisterSignal(tracker, COMSIG_PARENT_QDELETING, PROC_REF(remove_knower), override = TRUE)
+	RegisterSignal(tracker, COMSIG_QDELETING, PROC_REF(remove_knower), override = TRUE)
 
 ///Removes a knower from the known ones. Usually only done when qdeleted.
 /obj/effect/track/proc/remove_knower(mob/living/tracker)
 	SIGNAL_HANDLER
-	UnregisterSignal(tracker, COMSIG_PARENT_QDELETING)
+	UnregisterSignal(tracker, COMSIG_QDELETING)
 	if(tracker.client)
 		tracker.client.images -= real_image
 	LAZYREMOVE(highlighted, tracker)
@@ -288,7 +288,7 @@
 ///Clears the reference to the creator. Is replaced by the above proc if the creator analyzes it.
 /obj/effect/track/proc/clear_creator_reference(mob/living/creator_arg)
 	SIGNAL_HANDLER
-	UnregisterSignal(creator, COMSIG_PARENT_QDELETING)
+	UnregisterSignal(creator, COMSIG_QDELETING)
 	creator = null
 
 ///Called when the track's time expires, at which point it becomes indistinguishable (aka, deleted)
@@ -302,8 +302,8 @@
 		return //Huh?
 	if(ishuman(user))
 		var/mob/living/carbon/human/H = user
-		if(!isnull(H.current_mark))
-			if(H.current_mark == creator && !(H in highlighted))
+		if(creator && H.current_mark?.resolve() == creator)
+			if(!(H in highlighted))
 				real_icon_state = "tracks_marked"
 				real_image = image(icon, src, real_icon_state, ABOVE_OPEN_TURF_LAYER, original_dir)
 				LAZYADD(highlighted, H)
@@ -338,7 +338,7 @@
 		else if(overwrites >= 2)
 			. += "[span_warning("There are traces of around [overwrites] older tracks here, too..")]<br>"
 		var/mob/living/carbon/human/H = user
-		if(!isnull(H.current_mark) && H.current_mark == creator)
+		if(creator && H.current_mark?.resolve() == creator)
 			. += span_nicegreen("This track belongs to your mark.")
 		if(H.get_skill_level(/datum/skill/misc/tracking) >= SKILL_LEVEL_EXPERT)
 			. += span_nicegreen("<i><font size = 2>Right-click this track to Mark its owner.</font></i>")
@@ -477,7 +477,7 @@
 
 /obj/effect/track/structure/handle_creation(mob/living/track_source)
 	creator = track_source
-	RegisterSignal(track_source, COMSIG_PARENT_QDELETING, PROC_REF(clear_creator_reference))
+	RegisterSignal(track_source, COMSIG_QDELETING, PROC_REF(clear_creator_reference))
 	creation_time = world.time
 	track_source.get_track_info(src)
 	real_image = image(icon, src, real_icon_state, ABOVE_OPEN_TURF_LAYER, track_source.dir)
@@ -521,7 +521,7 @@
 				to_chat(H, span_warning("This is not enough to Mark them. I need proper tracks."))
 			to_chat(H, span_info("You start taking note of the person's gait, weight and other distinct features."))
 			if(do_after(user, (50 - H.STAPER*2)))
-				H.current_mark = creator
+				H.current_mark = WEAKREF(creator)
 				to_chat(H, span_warning("You've marked this person. You'll notice their tracks if you find any new ones."))
 		else
 			to_chat(H, span_info("I am not skilled enough for this! (Expert level required)"))
@@ -541,7 +541,7 @@
 
 /obj/effect/track/thievescant/handle_creation(mob/living/track_source, thiefmessage)
 	creator = track_source
-	RegisterSignal(track_source, COMSIG_PARENT_QDELETING, PROC_REF(clear_creator_reference))
+	RegisterSignal(track_source, COMSIG_QDELETING, PROC_REF(clear_creator_reference))
 	creation_time = world.time
 	track_source.get_track_info(src)
 	real_image = image(icon, src, real_icon_state, BULLET_HOLE_LAYER, track_source.dir)

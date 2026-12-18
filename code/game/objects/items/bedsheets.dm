@@ -53,7 +53,7 @@ LINEN BINS
 	RegisterSignal(src, COMSIG_ITEM_PICKUP, PROC_REF(on_pickup))
 	RegisterSignal(sleeper, COMSIG_MOVABLE_MOVED, PROC_REF(smooth_sheets))
 	RegisterSignal(sleeper, COMSIG_LIVING_SET_RESTING, PROC_REF(smooth_sheets))
-	RegisterSignal(sleeper, COMSIG_PARENT_QDELETING, PROC_REF(smooth_sheets))
+	RegisterSignal(sleeper, COMSIG_QDELETING, PROC_REF(smooth_sheets))
 
 /obj/item/bedsheet/proc/smooth_sheets(mob/living/sleeper)
 	SIGNAL_HANDLER
@@ -61,7 +61,7 @@ LINEN BINS
 	UnregisterSignal(src, COMSIG_ITEM_PICKUP)
 	UnregisterSignal(sleeper, COMSIG_MOVABLE_MOVED)
 	UnregisterSignal(sleeper, COMSIG_LIVING_SET_RESTING)
-	UnregisterSignal(sleeper, COMSIG_PARENT_QDELETING)
+	UnregisterSignal(sleeper, COMSIG_QDELETING)
 	to_chat(sleeper, span_notice("I smooth [src] out beneath you."))
 	layer = initial(layer)
 	plane = initial(plane)
@@ -77,12 +77,32 @@ LINEN BINS
 	UnregisterSignal(src, COMSIG_ITEM_PICKUP)
 	UnregisterSignal(sleeper, COMSIG_MOVABLE_MOVED)
 	UnregisterSignal(sleeper, COMSIG_LIVING_SET_RESTING)
-	UnregisterSignal(sleeper, COMSIG_PARENT_QDELETING)
+	UnregisterSignal(sleeper, COMSIG_QDELETING)
 	signal_sleeper = null
+
+/obj/item/bedsheet/rogue
+	desc = "May be hidden under whenever unable, or unwilling, to face the world."
+	icon_state = ""
+	item_state = ""
+	slot_flags = ITEM_SLOT_BELT
+	w_class = WEIGHT_CLASS_NORMAL
+	attack_verb = list("whips", "lashes")
+	max_integrity = 300
+	equip_sound = 'sound/blank.ogg'
+	bloody_icon_state = "bodyblood"
+	experimental_inhand = TRUE
+	grid_width = 64
+	grid_height = 32
+	flags_inv = HIDEBOOB | HIDECROTCH
+
+/obj/item/bedsheet/rogue/get_mechanics_examine(mob/user)
+	. = ..()
+	. += span_info("Bedsheets can be worn around the waist, not unlike a belt, if the need for modesty suddenly arises.")
 
 /obj/item/bedsheet/rogue/cloth
 	desc = ""
 	icon = 'icons/roguetown/misc/beds.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 	icon_state = "cloth_bedsheet"
 	item_state = "cloth_bedsheet"
 
@@ -91,30 +111,35 @@ LINEN BINS
 	icon = 'icons/roguetown/misc/beds.dmi'
 	icon_state = "pelt_bedsheet"
 	item_state = "pelt_bedsheet"
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 
 /obj/item/bedsheet/rogue/wool
 	desc = ""
 	icon = 'icons/roguetown/misc/beds.dmi'
 	icon_state = "wool_bedsheet"
 	item_state = "wool_bedsheet"
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 
 /obj/item/bedsheet/rogue/double_pelt
 	desc = ""
 	icon = 'icons/roguetown/misc/beds.dmi'
 	icon_state = "double_pelt_bedsheet"
 	item_state = "double_pelt_bedsheet"
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 
 /obj/item/bedsheet/rogue/fabric
 	desc = ""
 	icon = 'icons/roguetown/misc/beds.dmi'
 	icon_state = "fabric_bedsheet"
 	item_state = "fabric_bedsheet"
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 
 /obj/item/bedsheet/rogue/fabric_double
 	desc = ""
 	icon = 'icons/roguetown/misc/beds.dmi'
 	icon_state = "double_fabric_bedsheet"
 	item_state = "double_fabric_bedsheet"
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/belts.dmi'
 
 /obj/item/bedsheet/random
 	icon_state = "random_bedsheet"

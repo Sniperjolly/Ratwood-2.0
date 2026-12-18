@@ -69,12 +69,12 @@
 		var/mob/living/carbon/human/HMN = owner
 		if(eye_color)
 			HMN.eye_color = eye_color
-			HMN.regenerate_icons()
+			HMN.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 		else
 			eye_color = HMN.eye_color
 		if(HAS_TRAIT(HMN, TRAIT_NIGHT_VISION) && !lighting_alpha)
 			lighting_alpha = LIGHTING_PLANE_ALPHA_NV_TRAIT
-	for(var/datum/wound/facial/eyes/eye_wound as anything in M.get_wounds())
+	for(var/datum/wound/facial/eyes/eye_wound in M.get_wounds())
 		qdel(eye_wound)
 	M.update_tint()
 	owner.update_sight()
@@ -85,7 +85,7 @@
 	. = ..()
 	if(ishuman(M) && eye_color)
 		var/mob/living/carbon/human/HMN = M
-		HMN.regenerate_icons()
+		HMN.queue_icon_update(PENDING_UPDATE_BODY_REDRAW)
 	M.cure_blind(EYE_DAMAGE)
 	M.cure_nearsighted(EYE_DAMAGE)
 	M.set_blindness(0)
@@ -155,7 +155,7 @@
 	name = "construct eyes"
 	desc = "Some beast's eyes, preserved through artifice and with magical rock embedded in their back. Seems to fit a construct's head."
 	icon_state = "eyeball-con"
-	
+
 /obj/item/organ/eyes/night_vision/zombie/on_life()
 	. = ..()
 	if (!(owner.mob_biotypes & MOB_UNDEAD))
@@ -208,6 +208,15 @@
 			weather_plane?.alpha = 255
 			sight_flags &= ~SEE_BLACKNESS
 	owner.update_sight()
+	update_vampire_sight()
+
+/obj/item/organ/eyes/night_vision/vampire/Insert(mob/living/carbon/M, special = FALSE, drop_if_replaced = FALSE, initialising)
+	. = ..()
+	update_vampire_sight()
+
+/obj/item/organ/eyes/night_vision/vampire/Remove(mob/living/carbon/M, special = 0)
+	. = ..()
+	vampire_sight?.disable()
 
 /obj/item/organ/eyes/elf
 	name = "elf eyes"
@@ -484,8 +493,7 @@
 	if(color_two)
 		eyes.second_color = color_two
 	eyes.update_accessory_colors()
-	if(eyes.owner)
-		eyes.owner.update_body_parts(TRUE)
+	eyes.set_render_dirty()
 
 /obj/item/organ/eyes/t1
 	name = "Eyes of the Scholar of Noс."

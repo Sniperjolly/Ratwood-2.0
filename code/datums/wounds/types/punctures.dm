@@ -62,25 +62,26 @@
 //Puncture (Stab -- not Pick) Omniwounds
 //Vaguely: Not nearly as painful, higher bleed cap, easier to sew / heal.
 
+#define PUNC_UPG_BLEEDRATE 0.1
 #define PUNC_UPG_WHPRATE 0.5
 #define PUNC_UPG_SEWRATE 0.65
 #define PUNC_UPG_PAINRATE 0.1
 #define PUNC_UPG_CLAMP_RAW 1.3
 #define PUNC_ARMORED_BLEED_CLAMP 7
 
-/datum/wound/dynamic/puncture/upgrade(dam, armor, exposed)
+/datum/wound/dynamic/puncture/upgrade(dam, armor, exposed, pen_info)
 	whp += (dam * PUNC_UPG_WHPRATE)
 	if(!armor || exposed)
-		set_bleed_rate(bleed_rate + PUNC_UPG_CLAMP_RAW)
+		set_bleed_rate(bleed_rate + clamp(dam * PUNC_UPG_BLEEDRATE, 0.1, PUNC_UPG_CLAMP_RAW))
 	else
-		switch(dam)
-			if(1 to 4)
+		switch(pen_info)
+			if(1 to 2)
 				set_bleed_rate(bleed_rate + 0.3)
-			if(5 to 9)
+			if(3 to 4)
 				set_bleed_rate(bleed_rate + 0.4)
-			if(10 to 13)
+			if(5 to 6)
 				set_bleed_rate(bleed_rate + 0.5)
-			if(14 to 99)	//At 80 armor and 30 base damage this would require ~16 STR
+			if(7 to 8)
 				set_bleed_rate(bleed_rate + 0.75)
 	sew_threshold += (dam * PUNC_UPG_SEWRATE)
 	woundpain += (dam * PUNC_UPG_PAINRATE)
@@ -88,6 +89,7 @@
 	update_name()
 	..()
 
+#undef PUNC_UPG_BLEEDRATE
 #undef PUNC_UPG_WHPRATE
 #undef PUNC_UPG_SEWRATE
 #undef PUNC_UPG_PAINRATE
@@ -107,7 +109,7 @@
 	sew_threshold = 20
 	mob_overlay = "cut"
 	can_sew = TRUE
-	can_cauterize = FALSE
+	can_cauterize = TRUE
 	severity_names = list(
 		"shallow" = 2,
 		"deep" = 4,

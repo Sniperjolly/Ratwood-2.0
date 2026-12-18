@@ -16,6 +16,34 @@
 //Trust me, you need one. Period. If you don't think you do, you're doing something extremely wrong.
 /atom/movable/screen/plane_master/proc/backdrop(mob/mymob)
 
+/atom/movable/screen/plane_master/proc/apply_vampire_sight(mob/mymob)
+	var/obj/item/organ/eyes/night_vision/vampire/eyes = mymob?.getorganslot(ORGAN_SLOT_EYES)
+	if(!istype(eyes))
+		return
+	if(eyes.sight_owns_planes())
+		render_target = VAMPIRE_SIGHT_TARGET(plane)
+		return
+	if(render_target == VAMPIRE_SIGHT_TARGET(plane))
+		render_target = initial(render_target)
+
+/atom/movable/screen/plane_master/vampire_sight
+	name = "blood-sight plane master"
+	plane = GAME_PLANE_HIGHEST
+	appearance_flags = PLANE_MASTER
+	blend_mode = BLEND_OVERLAY
+
+/atom/movable/screen/plane_master/blood_glow
+	name = "blood glow plane master"
+	plane = BLOOD_GLOW_PLANE
+	appearance_flags = PLANE_MASTER
+	blend_mode = BLEND_OVERLAY
+	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
+	alpha = 0
+
+/atom/movable/screen/plane_master/blood_glow/backdrop(mob/mymob)
+	clear_filters()
+	filters += filter(type = "alpha", render_source = FIELD_OF_VISION_BLOCKER_RENDER_TARGET, flags = MASK_INVERSE)
+
 /atom/movable/screen/plane_master/openspace
 	name = "open space plane master"
 	plane = OPENSPACE_BACKDROP_PLANE
@@ -56,6 +84,7 @@
 	filters = list()
 	if(istype(mymob) && mymob.eye_blurry)
 		filters += GAUSSIAN_BLUR(CLAMP(mymob.eye_blurry*0.1,0.6,3))
+	apply_vampire_sight(mymob)
 
 /atom/movable/screen/plane_master/game_world
 	name = "game world plane master"
@@ -76,7 +105,8 @@
 				add_filter("druqks_color", 2, color_matrix_filter(list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0)))
 			if(L.has_status_effect(/datum/status_effect/debuff/vampbite))
 				add_filter("druqks_color", 2, color_matrix_filter(list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0)))
-				
+	apply_vampire_sight(mymob)
+
 /atom/movable/screen/plane_master/lighting
 	name = "lighting plane master"
 	plane = LIGHTING_PLANE
@@ -113,6 +143,10 @@
 	appearance_flags = PLANE_MASTER
 	blend_mode = BLEND_OVERLAY
 
+/atom/movable/screen/plane_master/camera_static/Initialize(mapload)
+	. = ..()
+	filters += filter(type = "alpha", render_source = GAME_PLANE_FOV_SELF_RENDER_TARGET, flags = MASK_INVERSE)
+
 /atom/movable/screen/plane_master/indoor_mask
 	plane = INDOOR_PLANE
 	mouse_opacity = 0
@@ -141,10 +175,12 @@
 			if(L.has_status_effect(/datum/status_effect/buff/druqks))
 				add_filter("druqks_color", 2, color_matrix_filter(list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0)))
 	filters += filter(type = "alpha", render_source = FIELD_OF_VISION_BLOCKER_RENDER_TARGET, flags = MASK_INVERSE)
+	apply_vampire_sight(mymob)
 
 /atom/movable/screen/plane_master/game_world_above
 	name = "above game world plane master"
 	plane = GAME_PLANE_UPPER
+	render_target = GAME_PLANE_UPPER_RENDER_TARGET
 	appearance_flags = PLANE_MASTER
 	blend_mode = BLEND_OVERLAY
 
@@ -158,6 +194,7 @@
 			var/mob/living/L = mymob
 			if(L.has_status_effect(/datum/status_effect/buff/druqks))
 				add_filter("druqks_color", 2, color_matrix_filter(list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0)))
+	apply_vampire_sight(mymob)
 
 /atom/movable/screen/plane_master/game_world_below
 	name = "lowest game world plane master"
@@ -208,6 +245,23 @@
 	mouse_opacity = 0
 	appearance_flags = PLANE_MASTER
 
+/// The part of the viewer's own mob that the fov blocker cuts off the mob plane, drawn back over the game planes.
+/atom/movable/screen/plane_master/game_world_fov_self
+	name = "game world fov self plane master"
+	plane = GAME_PLANE_FOV_SELF
+	render_target = GAME_PLANE_FOV_SELF_RENDER_TARGET
+	mouse_opacity = 0
+	appearance_flags = PLANE_MASTER
+	blend_mode = BLEND_OVERLAY
+
+/atom/movable/screen/plane_master/game_world_fov_self/backdrop(mob/mymob)
+	clear_filters()
+	if(istype(mymob) && mymob.eye_blurry)
+		filters += GAUSSIAN_BLUR(CLAMP(mymob.eye_blurry*0.1,0.6,3))
+	filters += filter(type = "alpha", render_source = FIELD_OF_VISION_BLOCKER_RENDER_TARGET)
+	// This plane is drawn above the upper game plane, so whatever is there has to cover it by hand.
+	filters += filter(type = "alpha", render_source = GAME_PLANE_UPPER_RENDER_TARGET, flags = MASK_INVERSE)
+
 /atom/movable/screen/plane_master/o_light_visual
 	name = "overlight light visual plane master"
 	layer = O_LIGHTING_VISUAL_LAYER
@@ -245,6 +299,7 @@
 					filters += filter(type="color", color = list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0))
 					F1 = filters[filters.len-1]
 					animate(F1, size=50, radius=480, time=10, loop=-1, flags=ANIMATION_PARALLEL)
+	apply_vampire_sight(mymob)
 
 
 /atom/movable/screen/plane_master/game_world_walls
@@ -269,6 +324,7 @@
 					filters += filter(type="color", color = list(0,0,1,0, 0,1,0,0, 1,0,0,0, 0,0,0,1, 0,0,0,0))
 					F1 = filters[filters.len-1]
 					animate(F1, size=50, radius=480, time=10, loop=-1, flags=ANIMATION_PARALLEL)
+	apply_vampire_sight(mymob)
 
 //Contains all weather overlays
 /atom/movable/screen/plane_master/weather_overlay

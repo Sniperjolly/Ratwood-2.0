@@ -214,6 +214,9 @@ GLOBAL_LIST(teleport_runes)
 			to_chat(user, span_danger("You need [req_invokers - length(invokers)] more adjacent invokers to use this rune in such a manner."))	//Needs more invokers, fails invoke
 			rune_in_use = FALSE
 			fail_invoke()
+	selected_atoms = null
+	atoms_in_range = null
+	ritual_result = null
 	. = ..()
 
 
@@ -358,7 +361,7 @@ GLOBAL_LIST(teleport_runes)
 	name = "Knowledge rune"
 	desc = "arcane symbols pulse upon the ground..."
 	icon_state = "6"
-	invocation = "Thal’ un’vethar!"
+	invocation = "Thal' un'vethar!"
 	color = "#3A0B61"
 	spellbonus = 15
 	scribe_damage = 10
@@ -400,7 +403,7 @@ GLOBAL_LIST(teleport_runes)
 	runesize = 1
 	pixel_x = -32 //So the big ol' 96x96 sprite shows up right
 	pixel_y = -32
-	invocation = "Thal’miren vek’laris un’vethar!"
+	invocation = "Thal'miren vek'laris un'vethar!"
 	layer = SIGIL_LAYER
 	can_be_scribed = TRUE
 	ritual_number = TRUE
@@ -435,7 +438,7 @@ GLOBAL_LIST(teleport_runes)
 	runesize = 1
 	pixel_x = -32 //So the big ol' 96x96 sprite shows up right
 	pixel_y = -32
-	invocation = "Ral’kor vek’varun eyn’torath!"
+	invocation = "Ral'kor vek'varun eyn'torath!"
 	layer = SIGIL_LAYER
 	can_be_scribed = TRUE
 	ritual_number = TRUE
@@ -467,7 +470,7 @@ GLOBAL_LIST(teleport_runes)
 	runesize = 2
 	pixel_x = -64 //So the big ol' 96x96 sprite shows up right
 	pixel_y = -64
-	invocation = "Zar’kalthra ul’norak ven’thelis!"
+	invocation = "Zar'kalthra ul'norak ven'thelis!"
 
 
 /obj/effect/decal/cleanable/roguerune/arcyne/wall
@@ -475,7 +478,7 @@ GLOBAL_LIST(teleport_runes)
 	desc = "arcane symbols litter the ground- is that a wall of some sort?"
 	icon_state = "wall"
 	tier = 2
-	invocation = "Fren’aleth ar’quor!"
+	invocation = "Fren'aleth ar'quor!"
 	ritual_number = TRUE
 	can_be_scribed = TRUE
 	color = "#184075"
@@ -584,7 +587,7 @@ GLOBAL_LIST(teleport_runes)
 	icon = 'icons/effects/160x160.dmi'
 	icon_state = "wall"
 	tier = 3
-	invocation = "Thar’morak dul’vorr keth’alor!"
+	invocation = "Thar'morak dul'vorr keth'alor!"
 	ritual_number = FALSE
 	runesize = 2
 	pixel_x = -64 //So the big ol' 96x96 sprite shows up right
@@ -681,7 +684,7 @@ GLOBAL_LIST(teleport_runes)
 	icon = 'icons/effects/160x160.dmi'
 	icon_state = "portal"
 	tier = 2
-	invocation = "Xel’tharr un’korel!"
+	invocation = "Xel'tharr un'korel!"
 	ritual_number = FALSE
 	req_keyword = TRUE
 	runesize = 2
@@ -698,7 +701,7 @@ GLOBAL_LIST(teleport_runes)
 	listkey = set_keyword ? "[set_keyword] [locname]":"[locname]"
 	LAZYADD(GLOB.teleport_runes, src)
 
-/obj/effect/rune/teleport/Destroy()
+/obj/effect/decal/cleanable/roguerune/arcyne/teleport/Destroy()
 	LAZYREMOVE(GLOB.teleport_runes, src)
 	return ..()
 
@@ -725,7 +728,7 @@ GLOBAL_LIST(teleport_runes)
 	if(isnull(potential_runes[input_rune_key]))
 		fail_invoke()
 		return
-	var/obj/effect/rune/teleport/actual_selected_rune = potential_runes[input_rune_key] //what rune does that key correspond to?
+	var/obj/effect/decal/cleanable/roguerune/arcyne/teleport/actual_selected_rune = potential_runes[input_rune_key] //what rune does that key correspond to?
 	if(!Adjacent(user) || QDELETED(src) || !actual_selected_rune)
 		fail_invoke()
 		return
@@ -801,7 +804,7 @@ GLOBAL_LIST(teleport_runes)
 	if(summoning)
 		REMOVE_TRAIT(summoned_mob, TRAIT_PACIFISM, TRAIT_GENERIC)	//can't kill while planar bound.
 		summoned_mob.status_flags -= GODMODE//remove godmode
-		summoned_mob.candodge = TRUE
+		summoned_mob.mob_can_dodge = TRUE
 		summoned_mob.binded = FALSE
 		summoned_mob.move_resist = MOVE_RESIST_DEFAULT
 		summoned_mob.SetParalyzed(0)
@@ -816,10 +819,14 @@ GLOBAL_LIST(teleport_runes)
 		do_invoke_glow()
 		clear_obstacles(user)
 		sleep(20)
+		if(!summoning || QDELETED(summoned_mob))
+			summoned_mob = null
+			summoning = FALSE
+			return
 		animate(summoned_mob, color = null,time = 5)
 		REMOVE_TRAIT(summoned_mob, TRAIT_PACIFISM, TRAIT_GENERIC)	//can't kill while planar bound.
 		summoned_mob.status_flags -= GODMODE//remove godmode
-		summoned_mob.candodge = TRUE
+		summoned_mob.mob_can_dodge = TRUE
 		summoned_mob.binded = FALSE
 		summoned_mob.move_resist = MOVE_RESIST_DEFAULT
 		summoned_mob.SetParalyzed(0)

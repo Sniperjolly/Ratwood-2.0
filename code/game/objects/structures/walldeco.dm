@@ -26,8 +26,8 @@
 	return
 
 /obj/structure/fluff/walldeco/wantedposter
-	name = "bandit notice"
-	desc = "A place for posters displaying the faces of roving bandits. Let's see if there are any this week..."
+	name = "wanted poster"
+	desc = "A board of posters naming the realm's outlaws and the bounties on their heads. Let's see who is wanted this week..."
 	icon_state = "wanted1"
 	layer = BELOW_MOB_LAYER
 	pixel_y = 32
@@ -47,11 +47,32 @@
 /obj/structure/fluff/walldeco/wantedposter/examine(mob/user)
 	. = ..()
 	if(user.Adjacent(src))
-		if(SSrole_class_handler.bandits_in_round)
-			. += span_bold("I see that bandits are active in the region.")
+		var/wanted_count = length(collect_wanted_posters())
+		var/bandits_active = SSrole_class_handler.bandits_in_round
+		var/wanted_text
+		switch(wanted_count)
+			if(0)
+				wanted_text = "No one is wanted at present"
+			if(1)
+				wanted_text = "One person is wanted by the realm"
+			else
+				wanted_text = "[wanted_count] persons are wanted by the realm"
+		var/bandit_text = bandits_active ? "bandits are active in the region" : "there are no reports of bandit activity"
+		. += span_bold("[wanted_text], and [bandit_text].")
+		if(wanted_count || bandits_active)
 			user.playsound_local(user, 'sound/misc/notice (2).ogg', 100, FALSE)
-		else
-			. += span_bold("There doesn't seem to be any reports of bandit activity.")
+		. += "<a href='byond://?src=[REF(src)];read_notices=1'>Read the wanted notices.</a>"
+
+/obj/structure/fluff/walldeco/wantedposter/Topic(href, href_list)
+	. = ..()
+	if(!href_list["read_notices"])
+		return
+	var/mob/user = usr
+	if(!istype(user) || !user.canUseTopic(src, BE_CLOSE))
+		return
+	var/datum/browser/popup = new(user, "wanted_notices", "<center>Wanted</center>", 680, 620, src)
+	popup.set_content(render_wanted_posters(collect_wanted_posters(), "The board is bare. No one is wanted, for now.", user.client, "wanted_notices"))
+	popup.open()
 
 /obj/structure/fluff/walldeco/innsign
 	name = "tavern sign"
@@ -173,7 +194,7 @@
 
 /obj/structure/fluff/walldeco/stone/Initialize(mapload)
 	icon_state = "walldec[rand(1,6)]"
-	..()
+	return ..()
 
 /obj/structure/fluff/walldeco/maidensigil
 	name = "stone sigil"
@@ -194,6 +215,17 @@
 	icon_state = "sherwoods"
 	pixel_y = 32
 	pixel_x = -16
+
+/obj/structure/fluff/walldeco/bigpainting/rainuponthevalley
+	name = "rain upon the valley"
+	desc = "A painting of rolling rain clouds descending on a valley."
+	icon_state = "rain_upon_the_valley"
+
+/obj/structure/fluff/walldeco/bigpainting/relic
+	name = "shattered relic painting"
+	desc = "A painting of an old blade, said to be of great importance to the Vale, depicted shattered upon red velvet."
+	icon_state = "relicpainting"
+	pixel_y = 0 // Tall enough to stand on the floor against the wall.
 
 /obj/structure/fluff/walldeco/bigpainting/lake
 	name = "crimson lake lighthouse"
@@ -217,11 +249,12 @@
 	buckle_lying = 0
 	breakoutextra = 5 MINUTES
 	buckleverb = "tie"
+	buckle_blocks_spells = TRUE
 	smeltresult = /obj/item/rope/chain
 
 /obj/structure/fluff/walldeco/chains/Initialize(mapload)
 	icon_state = "chains[rand(1,8)]"
-	..()
+	. = ..()
 
 /obj/structure/fluff/walldeco/customflag
 	name = "Banner of Rotwood Vale"
@@ -230,12 +263,12 @@
 
 /obj/structure/fluff/walldeco/customflag/Initialize(mapload)
 	. = ..()
-	if(SSmapping.config.map_name == "Rockhill")
+	if(SSmapping.current_map.map_name == "Rockhill")
 		name = "Rockhill flag"
-	else if(SSmapping.config.map_name == "Desert Town")
+	else if(SSmapping.current_map.map_name == "Desert Town")
 		name = "Al-Ashur flag"
 		desc = "A banner flutters in the breeze in the proud heraldic colors of the Sultanate."
-	else if(SSmapping.config.map_name == "Build Your Own Settlement")
+	else if(SSmapping.current_map.map_name == "Build Your Own Settlement")
 		name = "New-Kingsfield flag"
 		desc = "A banner flutters in the breeze in the proud heraldic colors of the Colony."
 	else
@@ -249,6 +282,37 @@
 	return ..()
 
 /obj/structure/fluff/walldeco/customflag/lordcolor(primary,secondary)
+	if(!primary || !secondary)
+		return
+	var/mutable_appearance/M = mutable_appearance(icon, "wallflag_primary", -(layer+0.1))
+	M.color = primary
+	add_overlay(M)
+	M = mutable_appearance(icon, "wallflag_secondary", -(layer+0.1))
+	M.color = secondary
+	add_overlay(M)
+
+/obj/structure/fluff/walldeco/customflag/barony
+	name = "Banner of the Lowtown Barony"
+	desc = "Prominently fluttering in the breeze you see the sturdy banner of the barony, the heraldry of the local baron. Many would be honored to wear these colors in loyal service to lowtown."
+	icon_state = "wallflag"
+
+/obj/structure/fluff/walldeco/customflag/barony/Initialize(mapload)
+	. = ..(mapload)
+	name = "Banner of the Lowtown Barony" //parent's map-based renaming is ducal-specific, override it back
+	desc = "Prominently fluttering in the breeze you see the sturdy banner of the barony, the heraldry of the local baron. Many would be honored to wear these colors in loyal service to lowtown."
+	if(GLOB.baronprimary)
+		baronycolor(GLOB.baronprimary,GLOB.baronsecondary)
+	GLOB.baronycolor += src
+	GLOB.lordcolor -= src //don't respond to the ducal scheme, only the barony one
+
+/obj/structure/fluff/walldeco/customflag/barony/Destroy()
+	GLOB.baronycolor -= src
+	return ..()
+
+/obj/structure/fluff/walldeco/customflag/barony/lordcolor(primary, secondary)
+	return //barony flags ignore the ducal scheme entirely
+
+/obj/structure/fluff/walldeco/customflag/barony/baronycolor(primary,secondary)
 	if(!primary || !secondary)
 		return
 	var/mutable_appearance/M = mutable_appearance(icon, "wallflag_primary", -(layer+0.1))

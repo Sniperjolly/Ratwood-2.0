@@ -102,6 +102,7 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 	var/atom/movable/screen/stress/stressies
 	var/atom/movable/screen/cmode_button
 	var/atom/movable/screen/rmbintent/rmb_intent
+	var/atom/movable/screen/eye_intent/eye_intent
 
 	var/list/static_inventory = list() //the screen objects which are static
 	var/list/toggleable_inventory = list() //the screen objects which can be hidden
@@ -112,8 +113,10 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 	var/list/hand_slots // /atom/movable/screen/inventory/hand objects, assoc list of "[held_index]" = object
 	var/list/atom/movable/screen/plane_master/plane_masters = list() // see "appearance_flags" in the ref, assoc list of "[plane]" = object
 
-	var/atom/movable/screen/movable/action_button/hide_toggle/hide_actions_toggle
+	var/atom/movable/screen/action_button_toggle
 	var/action_buttons_hidden = FALSE
+	var/rearrange_mode = FALSE
+	var/next_rearrange_hint = 0
 
 	var/atom/movable/screen/healths
 	var/atom/movable/screen/bloods
@@ -123,6 +126,7 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 	var/atom/movable/screen/energy/energy
 	var/atom/movable/screen/temperature
 	var/atom/movable/screen/bloodpool/bloodpool
+	var/atom/movable/screen/feint_bar
 
 	var/image/object_overlay
 	var/atom/movable/screen/overlay_curloc
@@ -137,17 +141,13 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 
 /datum/hud/New(mob/owner)
 	mymob = owner
+	action_button_toggle = new /atom/movable/screen/action_button_toggle(null, src)
 	if(ishuman(owner))
 		human_owner = owner
 
 	if (!ui_style)
 		// will fall back to the default if any of these are null
 		ui_style = ui_style2icon(owner.client && owner.client.prefs && owner.client.prefs.UI_style, owner.client?.prefs)
-
-//	hide_actions_toggle = new
-//	hide_actions_toggle.InitialiseIcon(src)
-//	if(mymob.client)
-//		hide_actions_toggle.locked = mymob.client.prefs.buttons_locked
 
 	if(!hand_slots)
 		hand_slots = list()
@@ -203,6 +203,7 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 	devilsouldisplay = null
 	blobpwrdisplay = null
 
+	QDEL_NULL(action_button_toggle)
 	QDEL_LIST_ASSOC_VAL(plane_masters)
 	QDEL_LIST(screenoverlays)
 	mymob = null
@@ -233,7 +234,8 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 	if(!screenmob.client)
 		return FALSE
 
-	update_colorblind_hud_palette(screenmob.client?.prefs)
+	// Mutates the shared hud objects, so follow the owner's prefs, not the viewer's (observers would rewrite our UI)
+	update_colorblind_hud_palette(mymob?.client?.prefs)
 
 	screenmob.client.screen = list()
 	screenmob.client.apply_clickcatcher()
@@ -259,7 +261,8 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 			if(infodisplay.len)
 				screenmob.client.screen += infodisplay
 
-//			screenmob.client.screen += hide_actions_toggle
+			if(action_button_toggle && screenmob.actions.len)
+				screenmob.client.screen += action_button_toggle
 
 			if(action_intent)
 				action_intent.screen_loc = initial(action_intent.screen_loc) //Restore intent selection to the original position
@@ -309,15 +312,27 @@ GLOBAL_LIST_INIT(available_ui_styles, sortList(list(
 			show_hud(hud_version, M)
 	else if (viewmob.hud_used)
 		viewmob.hud_used.plane_masters_update()
+		//A rebuild empties the screen of the watcher, so hand back the overlays and alerts we lend them.
+		var/mob/dead/observer/watcher = viewmob
+		if(istype(watcher) && watcher.observetarget == mymob)
+			watcher.sync_observed_screens()
 
 	return TRUE
 
 /datum/hud/proc/plane_masters_update()
+	//A watcher borrows the planes of the mob it observes. Filters, render targets and pulses on those planes then reach it too.
+	var/mob/dead/observer/watcher = mymob
+	if(istype(watcher) && watcher.observetarget?.hud_used)
+		for(var/thing in plane_masters)
+			mymob.client?.screen -= plane_masters[thing]
+		watcher.sync_observed_planes()
+		return
+
 	// Plane masters are always shown to OUR mob, never to observers
 	for(var/thing in plane_masters)
 		var/atom/movable/screen/plane_master/PM = plane_masters[thing]
 		PM.backdrop(mymob)
-		mymob.client.screen += PM
+		mymob.client?.screen += PM
 
 /datum/hud/human/show_hud(version = 0,mob/viewmob)
 	. = ..()

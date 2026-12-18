@@ -41,8 +41,7 @@ GLOBAL_LIST_EMPTY(SUNLIGHT_QUEUE_CORNER) /* turfs to have their color/lights/etc
 SUBSYSTEM_DEF(outdoor_effects)
 	name = "Outdoor Weather Calc"
 	wait = LIGHTING_INTERVAL
-	flags = SS_TICKER
-	init_order = INIT_ORDER_OUTDOOR_EFFECTS
+	ss_flags = SS_TICKER
 	var/list/atom/movable/screen/plane_master/weather_effect/weather_planes_need_vis = list()
 
 	var/list/atom/movable/screen/fullscreen/lighting_backdrop/sunlight/sunlighting_planes = list()
@@ -61,20 +60,22 @@ SUBSYSTEM_DEF(outdoor_effects)
 	                                                   new /datum/time_of_day/dusk(),
 	                                                   new /datum/time_of_day/midnight())
 	var/next_day = FALSE // Resets when station_time is less than the next start time.
+	var/ceiling_pass = 0
 
 /datum/controller/subsystem/outdoor_effects/proc/fullPlonk()
 	for (var/z in SSmapping.levels_by_trait(ZTRAIT_STATION))
-		for (var/turf/T in block(locate(1,1,z), locate(world.maxx,world.maxy,z)))
-			GLOB.SUNLIGHT_QUEUE_WORK += T
+		if(SSmapping.level_trait(z, ZTRAIT_IGNORE_WEATHER_TRAIT))
+			continue
+		GLOB.SUNLIGHT_QUEUE_WORK += block(locate(1,1,z), locate(world.maxx,world.maxy,z))
 
-/datum/controller/subsystem/outdoor_effects/Initialize(timeofday)
+/datum/controller/subsystem/outdoor_effects/Initialize()
 	if(!initialized)
 		init_weather_overlay()
 		get_time_of_day()
 		InitializeTurfs()
 		initialized = TRUE
 	fire(FALSE, TRUE)
-	..()
+	return SS_INIT_SUCCESS
 
 /datum/controller/subsystem/outdoor_effects/stat_entry(msg)
 	msg = "W:[GLOB.SUNLIGHT_QUEUE_WORK.len]|U:[GLOB.SUNLIGHT_QUEUE_UPDATE.len]|C:[GLOB.SUNLIGHT_QUEUE_CORNER.len]"
@@ -82,8 +83,9 @@ SUBSYSTEM_DEF(outdoor_effects)
 
 /datum/controller/subsystem/outdoor_effects/proc/InitializeTurfs(list/targets)
 	for (var/z in SSmapping.levels_by_trait(ZTRAIT_STATION))
-		for (var/turf/T in block(locate(1,1,z), locate(world.maxx,world.maxy,z)))
-			GLOB.SUNLIGHT_QUEUE_WORK += T
+		if(SSmapping.level_trait(z, ZTRAIT_IGNORE_WEATHER_TRAIT))
+			continue
+		GLOB.SUNLIGHT_QUEUE_WORK += block(locate(1,1,z), locate(world.maxx,world.maxy,z))
 
 
 /datum/controller/subsystem/outdoor_effects/proc/check_cycle()
@@ -155,10 +157,11 @@ SUBSYSTEM_DEF(outdoor_effects)
 				weather_planes_need_vis.Cut(1, i+1)
 				i = 0
 
+	ceiling_pass++
 	for (i in 1 to GLOB.SUNLIGHT_QUEUE_WORK.len)
 		var/turf/T = GLOB.SUNLIGHT_QUEUE_WORK[i]
 		if(T)
-			T.get_sky_and_weather_states()
+			T.get_sky_and_weather_states(ceiling_pass)
 			if(T.outdoor_effect)
 				GLOB.SUNLIGHT_QUEUE_UPDATE += T.outdoor_effect
 
@@ -238,7 +241,6 @@ SUBSYSTEM_DEF(outdoor_effects)
 
 // Updates overlays and vis_contents for outdoor effects
 /datum/controller/subsystem/outdoor_effects/proc/update_outdoor_effect_overlays(datum/outdoor_info/OE)
-	var/old_sunlight_overlay = OE.sunlight_overlay
 	var/mutable_appearance/MA
 	if (OE.state != SKY_BLOCKED)
 		MA = get_sunlight_overlay(1,1,1,1) /* fully lit */
@@ -260,15 +262,24 @@ SUBSYSTEM_DEF(outdoor_effects)
 
 		MA = get_sunlight_overlay(fr, fg, fb, fa)
 
-	OE.sunlight_overlay = MA
-	//Get weather overlay if not weatherproof
-	if(OE.weatherproof)
-		OE.source_turf.underlays -= shared_weather_overlay
-	else
-		OE.source_turf.underlays |= shared_weather_overlay
-	OE.source_turf.underlays -= old_sunlight_overlay
-	OE.source_turf.underlays += MA
-	OE.source_turf.luminosity = max(OE.source_turf.luminosity, MA.luminosity)
+	var/turf/source_turf = OE.source_turf
+	var/dirty = OE.underlays_dirty
+
+	var/want_weather = !OE.weatherproof
+	if(dirty || want_weather != OE.weather_applied)
+		if(want_weather)
+			source_turf.underlays |= shared_weather_overlay
+		else
+			source_turf.underlays -= shared_weather_overlay
+		OE.weather_applied = want_weather
+
+	if(dirty || MA != OE.sunlight_overlay)
+		source_turf.underlays -= OE.sunlight_overlay
+		source_turf.underlays |= MA
+		OE.sunlight_overlay = MA
+
+	OE.underlays_dirty = FALSE
+	source_turf.luminosity = max(source_turf.luminosity, MA.luminosity)
 
 //Retrieve an overlay from the list - create if necessary
 /datum/controller/subsystem/outdoor_effects/proc/get_sunlight_overlay(fr, fg, fb, fa)

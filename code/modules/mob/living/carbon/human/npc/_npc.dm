@@ -5,7 +5,6 @@
 	var/frustration=0
 	var/pathing_frustration=0
 	var/pickupTimer=0
-	var/list/enemies = list()
 	var/list/friends = list()
 	var/mob/living/target
 	var/obj/item/pickupTarget
@@ -55,6 +54,12 @@
 	var/interesting_dist = AI_DEFAULT_INTERESTING_DIST
 	///our current cell grid
 	var/datum/cell_tracker/our_cells
+
+	//If we utilize special attacks or not; All is handled within do_best_melee_attack() chain.
+	var/special_attacker = FALSE
+
+	//If we utilize our intents further outside of strong intent.
+	var/smart_combatant = FALSE
 
 /mob/living/carbon/human/Initialize(mapload)
 	. = ..()
@@ -111,7 +116,7 @@
 		resisting = TRUE
 		walk_to(src,0)
 		NPC_THINK("Starting to resist!")
-		resist()
+		execute_resist()
 		resisting = FALSE
 		return // Resisting passes your turn, you can't attack.
 	if((mobility_flags & MOBILITY_CANSTAND) && !(mobility_flags & MOBILITY_STAND) && (world.time >= next_stand_attempt))
@@ -185,10 +190,15 @@
 		emote("idle")
 
 /mob/living/carbon/human/proc/deaggrodel()
+	if(!isturf(loc))
+		return FALSE // Stored in a shapeshift holder or carried, not loose scenery to clean up
+	if(mind || key) // A player owns this body, never despawn it. Checked here to cover every path that can seat a player
+		del_on_deaggro = null
+		return FALSE
 	if(aggressive)
 		for(var/mob/living/L in view(3)) // scan for enemies
 			if( should_target(L) && (L != src))
-				if(L.stat != DEAD)
+				if(!L.looks_dead())
 					retaliate(L)
 					return FALSE
 	if(!target)
@@ -440,6 +450,7 @@
 		back_to_idle()
 		return FALSE
 	pathfinding_target = new_target
+	watch_target(new_target)
 	var/turf/turf_of_target = get_turf(new_target)
 	if(!turf_of_target)
 		back_to_idle()
@@ -521,7 +532,8 @@
 	if(!is_in_zweb(src.z,L.z))
 		return FALSE
 
-	if(L.stat == DEAD)
+	// a body that looks dead is left alone, whether or not it really is
+	if(L.looks_dead())
 		return FALSE
 
 	if(L.InFullCritical())
@@ -530,7 +542,7 @@
 	if(L.name in friends)
 		return FALSE
 
-	if(enemies[L])
+	if(L in enemies)
 		return TRUE
 
 	if(aggressive && !faction_check_mob(L))
@@ -557,7 +569,7 @@
 	if(L.name in friends)
 		return FALSE
 
-	if(enemies[L])
+	if(L in enemies)
 		return TRUE
 
 	if(faction_check_mob(L))
@@ -592,7 +604,7 @@
 		NPC_THINK("Failed juke roll ([base_juke_chance + juke_spd_bonus]%)!")
 		return FALSE
 	NPC_THINK("Succeeded juke roll ([base_juke_chance + juke_spd_bonus]%)!")
-	tempfixeye = TRUE //Change icon to 'target' red eye
+	set_tempfixeye(TRUE) //Change icon to 'target' red eye
 	if(!fixedeye) //If fixedeye isn't already enabled, we need to set this var
 		nodirchange = TRUE
 	var/list/newPath = list()
@@ -614,7 +626,7 @@
 	pathfinding_target = myPath[1]
 	steps_moved_this_turn += move_along_path()
 	pathfinding_target = old_pathfinding_target
-	tempfixeye = FALSE
+	set_tempfixeye(FALSE)
 	if(!fixedeye)
 		nodirchange = FALSE
 	return TRUE // juke succeeded
@@ -720,6 +732,7 @@
 					// don't flee from a cow or chicken just because you hate them
 					if(should_flee_from(bystander))
 						target = bystander // We're trying to run from this person now
+						watch_target(target)
 			if(!target || get_dist(src, target) >= NPC_FLEE_DISTANCE)
 				NPC_THINK("Done fleeing!")
 				back_to_idle()
@@ -734,6 +747,16 @@
 
 	return IsStandingStill()
 
+
+/mob/living/carbon/human/on_enemy_destroyed(datum/source)
+	. = ..()
+	if(source == target)
+		target = null
+	if(source == pathfinding_target)
+		clear_path()
+
+/mob/living/carbon/human/is_watched_target(datum/thing)
+	return thing == target || thing == pathfinding_target
 
 /mob/living/carbon/human/proc/back_to_idle()
 	last_aggro_loss = world.time
@@ -830,6 +853,15 @@
 	Weapon = get_active_held_item()
 	OffWeapon = get_inactive_held_item()
 
+	//Feint Riposte check before we do any further attacks to teach our enemy a lesson.
+	if(smart_combatant && istype(Weapon, /obj/item/rogueweapon)) //Make sure we have a proper weapon in hand. No feinting with a stick or some shit.
+		if(!has_status_effect(/datum/status_effect/debuff/feintcd) && target.has_status_effect(/datum/status_effect/buff/clash))
+			if(possible_rmb_intents & /datum/rmb_intent/feint)
+				swap_rmb_intent(/datum/rmb_intent/feint)
+				if(Adjacent(target))
+					try_special_attack(target)
+					return TRUE //Attempt to feint and ruin their clash...
+
 	// What is the chance we try to grab with our offhand?
 	var/make_grab_chance = Weapon ? 5 : 20 // If unarmed, 20% chance; otherwise 5%
 	var/use_grab_chance = 30 // 30% chance to use a grab if we already have one
@@ -859,7 +891,46 @@
 			// todo: decide to drop the offhand maybe?
 			if(!OffWeapon) // wield it!
 				Weapon.attack_self(src)
-		rog_intent_change(1)
+
+		//Lets spice things up.
+		var/did_we_change_intent = FALSE
+		if(istype(Weapon, /obj/item/rogueweapon))
+			var/obj/item/rogueweapon/actual_weapon = Weapon
+			var/weapon_intents = actual_weapon.possible_item_intents
+			var/weapon_special_intents = actual_weapon.special
+			
+			if(length(weapon_intents) > 1 && !has_status_effect(/datum/status_effect/debuff/swapped_intent_npc))
+				did_we_change_intent = TRUE
+				rog_intent_change(rand(1, length(weapon_intents))) 
+				apply_status_effect(/datum/status_effect/debuff/swapped_intent_npc) //45 seconds before we swap to a new weapon intent entirely.
+
+			if(special_attacker && prob(50) && !has_status_effect(/datum/status_effect/debuff/specialcd)) //Only if we use specials...
+				if(weapon_special_intents)
+					if(possible_rmb_intents & /datum/rmb_intent/strong)
+						swap_rmb_intent(/datum/rmb_intent/strong)
+						try_special_attack(target)
+						return TRUE //We used our special intent on the target as soon as we could.
+
+			if(smart_combatant && prob(50)) // Only if we use rmb intents...
+				if(possible_rmb_intents)
+					if(!has_status_effect(/datum/status_effect/debuff/feintcd))
+						if(possible_rmb_intents & /datum/rmb_intent/feint && rmb_intent != /datum/rmb_intent/feint && prob(50))
+							swap_rmb_intent(/datum/rmb_intent/feint)
+							try_special_attack(target)
+							return TRUE
+					else if(!has_status_effect(/datum/status_effect/debuff/clashcd))
+						if(possible_rmb_intents & /datum/rmb_intent/riposte && rmb_intent != /datum/rmb_intent/riposte && prob(50))
+							swap_rmb_intent(/datum/rmb_intent/riposte)
+							try_special_attack(target)
+							return TRUE
+					else if(!has_status_effect(/datum/status_effect/debuff/baitcd)) //May work sometimes; more than likely it wont however.
+						if(possible_rmb_intents & /datum/rmb_intent/aimed && rmb_intent != /datum/rmb_intent/aimed) //Default to aimed as the final choice to attempt baiting.
+							swap_rmb_intent(/datum/rmb_intent/aimed)
+							try_special_attack(target)
+							return TRUE
+
+		if(!did_we_change_intent) //Always default regardless.
+			rog_intent_change(1)
 		used_intent = a_intent
 		Weapon.melee_attack_chain(src, victim)
 		// attackby and attack_obj handles cooldowns already
@@ -910,6 +981,8 @@
 /mob/living/carbon/human/proc/monkey_attack(mob/living/L)
 	if(next_move > world.time)
 		return FALSE // no time to attack this turn!
+	if(has_status_effect(/datum/status_effect/buff/clash))
+		return FALSE //We're clashing right now! Don't fuck us up! Also give the player a chance to respond with a feint.
 
 	npc_choose_attack_zone(L)
 	NPC_THINK("Aiming for \the [zone_selected]!")
@@ -941,7 +1014,8 @@
 		target = L
 		if(pathfinding_target != target)
 			clear_path() // Cancel pathfinding so that we can pursue our new enemy.
-		enemies |= L
+		if(faction_check_mob(L)) // only remember allies that attacked us, anyone outside our faction is already a target
+			add_enemy(L)
 
 
 /mob/living/carbon/human/attackby(obj/item/W, mob/user, params)
@@ -1042,3 +1116,15 @@
 	. = ..()
 	if(mode != NPC_AI_OFF)
 		update_grid()
+
+//NPC SPECIFIC DEBUFF FOR INTENT HANDLING, DO NOT USE ANYWHERE ELSE.
+/datum/status_effect/debuff/swapped_intent_npc
+	id = "swapped_intent_npc"
+	alert_type = /atom/movable/screen/alert/status_effect/debuff/swapped_intent_npc
+	duration = 10 SECONDS
+	status_type = STATUS_EFFECT_UNIQUE
+
+/atom/movable/screen/alert/status_effect/debuff/swapped_intent_npc
+	name = "Swapped Intent Cooldown (NPC)"
+	desc = "I swapped my weapon intent, I must wait before I can do it again."
+	icon_state = "strikecd"

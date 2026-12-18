@@ -87,8 +87,8 @@
 	sound = 'sound/magic/abyssor_splash.ogg'
 	associated_skill = /datum/skill/magic/holy
 	antimagic_allowed = FALSE
-	invocations = list("What is drowned shall rise anew!")
-	invocation_type = "shout"
+	invocations = list("is lifted up by spectral waves!")
+	invocation_type = "emote"
 	recharge_time = 120 SECONDS
 	devotion_cost = 30
 	miracle = TRUE
@@ -99,10 +99,13 @@
 		revert_cast()
 		return FALSE
 	var/mob/living/carbon/human/H = user
-	if(H.IsStun() || H.IsImmobilized() || H.IsOffBalanced())
+	if(H.IsStun()||H.IsParalyzed())
 		to_chat(user, span_warning("I am too incapacitated!"))
 		revert_cast()
 		return FALSE
+	H.remove_status_effect(/datum/status_effect/incapacitating/knockdown)
+	H.remove_status_effect(/datum/status_effect/incapacitating/off_balanced)
+	H.remove_status_effect(/datum/status_effect/incapacitating/immobilized)
 	var/msg = span_warning("[user] ")
 	if(H.resting)
 		H.set_resting(FALSE, FALSE)
@@ -218,6 +221,9 @@
 			user.playsound_local(user, 'sound/magic/PSY.ogg', 100, FALSE, -1)
 			return FALSE
 		if(user.patron?.undead_hater && (target.mob_biotypes & MOB_UNDEAD))
+			if(SEND_SIGNAL(target, COMSIG_LIVING_MIRACLE_SEAR, user) & COMPONENT_MIRACLE_SEAR_REFUSED)
+				target.visible_message(span_info("A wave of divine energy crashes over [target]!"), span_notice("I'm crushed by healing energies!"))
+				return TRUE
 			target.visible_message(span_danger("[target] is crushed by divine pressure!"), span_userdanger("I'm crushed by divine pressure!"))
 			target.adjustBruteLoss(30)			
 			return TRUE
@@ -412,11 +418,6 @@
 
 	if(!istype(target, /mob/living/carbon/human) || target.mind == null)
 		to_chat(user, span_warning("This spell only works on creatures capable of dreaming!"))
-		revert_cast()
-		return FALSE
-
-	if(target == user)
-		to_chat(user, span_warning("You must maintain the connection to the dreamfiend from a safe spiritual distance or risk being consumed yourself!"))
 		revert_cast()
 		return FALSE
 

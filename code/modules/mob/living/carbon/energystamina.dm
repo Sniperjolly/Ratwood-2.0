@@ -1,3 +1,11 @@
+/// Refreshes the stamina HUD bar. Overridden by mobs that have one.
+/mob/living/proc/update_stamina_hud()
+	return FALSE
+
+/// Refreshes the energy HUD bar. Overridden by mobs that have one.
+/mob/living/proc/update_energy_hud()
+	return FALSE
+
 /mob/living/proc/update_stamina() //update hud and regen after last_fatigued delay on taking
 	max_stamina = max_energy / 10
 
@@ -17,14 +25,29 @@
 			added = round(added * 0.5, 1)
 		if(HAS_TRAIT(src, TRAIT_MISSING_NOSE))
 			added = round(added * 0.5, 1)
+		if(has_status_effect(/datum/status_effect/debuff/addiction/corpulent))
+			added = round(added * 0.5, 1)
 		if(HAS_TRAIT(src, TRAIT_MONK_ROBE))
 			added = round(added * 1.25, 1)
+		// A weak heart only recovers fully while resting, and FUCKING in bed is not resting
+		if(HAS_TRAIT(src, TRAIT_WEAK_HEART))
+			var/resting = (!(mobility_flags & MOBILITY_STAND) || buckled) && !sexcon?.current_action
+			if(!resting)
+				added = round(added * 0.75, 1)
+		if(ishuman(src))
+			var/mob/living/carbon/human/human_mob = src
+			if(human_mob.has_status_effect(/datum/status_effect/debuff/sleepytime/t2))
+				added = round(added * 0.8, 1)
+			else if(human_mob.has_status_effect(/datum/status_effect/debuff/sleepytime/t3))
+				added = round(added * 0.7, 1)
+		if(HAS_TRAIT(src, TRAIT_OVERWEIGHT) && stamina > max_stamina * 0.5 && m_intent != MOVE_INTENT_SNEAK && !HAS_TRAIT(src, TRAIT_NOBREATH) && prob(25))
+			emote("pant")
 		if(stamina >= 1)
 			stamina_add(added)
 		else
 			stamina = 0
 
-	update_health_hud()
+	update_stamina_hud()
 
 /mob/living/proc/update_energy()
 	var/athletics_skill = 0
@@ -50,17 +73,23 @@
 	if(m_intent == MOVE_INTENT_RUN && (mobility_flags & MOBILITY_STAND))
 		if(isnull(buckled))
 			mind && mind.add_sleep_experience(/datum/skill/misc/athletics, (STAINT*0.02))
+	if(added < 0 && HAS_TRAIT(src, TRAIT_GOLD_AFFINITY))
+		var/gold = 0
+		for(var/obj/item/I in get_equipped_items())
+			if(I.is_gold)
+				gold++
+		added *= 1 - (min(gold, 5) * 0.02)
 	energy += added
 	if(energy > max_energy)
 		energy = max_energy
-		update_health_hud()
+		update_energy_hud()
 		return FALSE
 	else
 		if(energy <= 0)
 			energy = 0
 			if(m_intent == MOVE_INTENT_RUN) //can't sprint at zero stamina
 				toggle_rogmove_intent(MOVE_INTENT_WALK)
-		update_health_hud()
+		update_energy_hud()
 		return TRUE
 
 /mob/proc/stamina_add(added as num)
@@ -100,10 +129,17 @@
 /mob/living/stamina_add(added as num, emote_override, force_emote = TRUE) //call update_stamina here and set last_fatigued, return false when not enough fatigue left
 	if(HAS_TRAIT(src, TRAIT_INFINITE_STAMINA))
 		return TRUE
-	if(HAS_TRAIT(src, TRAIT_FORTITUDE))
-		added = added * 0.5
+
+	var/true_added = added
+	if(HAS_TRAIT(src, TRAIT_FORTITUDE) && added > 0) // 2nd check is to halve stamina SPEND, not stamina GAIN
+		added = added * 0.7
 	if(added < 0 && HAS_TRAIT(src, TRAIT_FROZEN_STAMINA))
 		added = 0
+
+	if(mind && true_added > 0)
+		// the amount of athletics skill gained is proportional to how much stamina is used
+		// using a tenth of the bar gives 1 XP point of athletics skill, multiplied by your constitution divided by 10
+		mind.add_sleep_experience(/datum/skill/misc/athletics, (STACON / 10) * ((true_added / max_stamina) * 10), show_xp = m_intent == MOVE_INTENT_RUN)
 	if(bodytemperature > BODYTEMP_HEAT_LEVEL_ONE_MAX && added >=1)	//being max heat(level 2) makes you regen half as much stamina
 		added = round(added * 1.5, 1)
 	stamina = CLAMP(stamina+added, 0, max_stamina)
@@ -113,15 +149,15 @@
 	if(added >= 5)
 		if(energy <= 0)
 			if(iscarbon(src))
-				var/mob/living/carbon/C = src
-				if(!HAS_TRAIT(C, TRAIT_NOHUNGER))
-					if(C.nutrition <= 0)
-						if(C.hydration <= 0)
-							C.heart_attack()
+				var/mob/living/carbon/carbon_mob = src
+				if(!HAS_TRAIT(carbon_mob, TRAIT_NOHUNGER))
+					if(carbon_mob.nutrition <= 0)
+						if(carbon_mob.hydration <= 0)
+							carbon_mob.heart_attack()
 							return FALSE
 
 	if(ishuman(src) && mind && added > 0)
-		var/mob/living/carbon/human/H = src
+		var/mob/living/carbon/human/human_mob = src
 		var/text
 		var/x_offset = 20
 		var/y_offset
@@ -136,16 +172,16 @@
 			text = "<font color = '#a8665a'>Fatigued</font>"
 			y_offset = BALLOON_Y_OFFSET_TIER3
 		if(text)
-			if(!HAS_TRAIT(H, TRAIT_DECEIVING_MEEKNESS))
-				H.filtered_balloon_alert(TRAIT_COMBAT_AWARE, text, x_offset, y_offset)
+			if(!HAS_TRAIT(human_mob, TRAIT_GUARD_RAISED))
+				human_mob.filtered_balloon_alert(TRAIT_COMBAT_AWARE, text, x_offset, y_offset)
 			else
 				if(prob(10))
 					text = "<i>Tired...?</i>"
-					H.filtered_balloon_alert(TRAIT_COMBAT_AWARE, text, x_offset, y_offset)
+					human_mob.filtered_balloon_alert(TRAIT_COMBAT_AWARE, text, x_offset, y_offset)
 
 	if(stamina >= max_stamina)
 		stamina = max_stamina
-		update_health_hud()
+		update_stamina_hud()
 		if(m_intent == MOVE_INTENT_RUN) //can't sprint at full fatigue
 			toggle_rogmove_intent(MOVE_INTENT_WALK, TRUE)
 		if(!emote_override)
@@ -159,29 +195,34 @@
 		flash_fullscreen("blackflash")
 
 		if(ishuman(src))
-			var/mob/living/carbon/human/H = src
+			var/mob/living/carbon/human/human_mob = src
 			var/balloon_text = "<font color = '#bb2b2b'>Exhausted... </font>"
-			H.balloon_alert_to_viewers(balloon_text, balloon_text, DEFAULT_MESSAGE_RANGE)
+			human_mob.balloon_alert_to_viewers(balloon_text, balloon_text, DEFAULT_MESSAGE_RANGE)
 
 		if(energy <= 0)
 			addtimer(CALLBACK(src, PROC_REF(Knockdown), 30), 1 SECONDS)
 			var/area/rogue/our_area = get_area(src)
-			if(our_area.necra_area)
+			if(istype(our_area) && our_area.necra_area)
 				src.extract_from_deaths_edge()
 
 		addtimer(CALLBACK(src, PROC_REF(Immobilize), 30), 1 SECONDS)
 		if(iscarbon(src))
-			var/mob/living/carbon/C = src
-			if(C.get_stress_amount() >= 30)
-				C.heart_attack()
-			if(!HAS_TRAIT(C, TRAIT_NOHUNGER))
-				if(C.nutrition <= 0)
-					if(C.hydration <= 0)
-						C.heart_attack()
+			var/mob/living/carbon/carbon_mob = src
+			// A weak heart gives out at lower stress, but mid-act it only passes out
+			var/datum/charflaw/weak_heart/heart_flaw = carbon_mob.get_flaw(/datum/charflaw/weak_heart)
+			if(carbon_mob.get_stress_amount() >= carbon_mob.get_heart_attack_stress())
+				if(heart_flaw && carbon_mob.sexcon?.current_action)
+					heart_flaw.pass_out(carbon_mob)
+				else
+					carbon_mob.heart_attack()
+			if(!HAS_TRAIT(carbon_mob, TRAIT_NOHUNGER))
+				if(carbon_mob.nutrition <= 0)
+					if(carbon_mob.hydration <= 0)
+						carbon_mob.heart_attack()
 		return FALSE
 	else
 		last_fatigued = world.time
-		update_health_hud()
+		update_stamina_hud()
 		return TRUE
 
 /mob/living/carbon
@@ -197,7 +238,22 @@
 		var/stuffy = list("ZIZO GRABS MY WEARY HEART!","ARGH! MY HEART BEATS NO MORE!","NO... MY HEART HAS BEAT IT'S LAST!","MY HEART HAS GIVEN UP!","MY HEART BETRAYS ME!","THE METRONOME OF MY LIFE STILLS!")
 		to_chat(src, span_userdanger("[pick(stuffy)]"))
 		emote("breathgasp", forced = TRUE)
-		addtimer(CALLBACK(src, PROC_REF(adjustOxyLoss), 110), 30)
+		addtimer(CALLBACK(src, PROC_REF(finish_heart_attack)), 30)
+
+/// Stress at which full exhaustion causes a heart attack
+/mob/living/carbon/proc/get_heart_attack_stress()
+	return HAS_TRAIT(src, TRAIT_WEAK_HEART) ? 20 : 30
+
+/// Close to a heart attack: heavily fatigued and stressed enough for exhaustion to trigger one
+/mob/living/carbon/proc/near_heart_attack()
+	if(!max_stamina || !can_heartattack())
+		return FALSE
+	return stamina >= max_stamina * 0.75 && get_stress_amount() >= get_heart_attack_stress()
+
+/// Deals the damage and clears the flag so a later heart attack can happen
+/mob/living/carbon/proc/finish_heart_attack()
+	adjustOxyLoss(110)
+	heart_attacking = FALSE
 
 /mob/living/proc/freak_out()
 	return

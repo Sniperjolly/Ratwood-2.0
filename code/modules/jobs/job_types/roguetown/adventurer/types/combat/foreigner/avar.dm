@@ -55,7 +55,7 @@
 		/obj/item/flashlight/flare/torch/lantern,
 		/obj/item/storage/belt/rogue/pouch/coins/poor,
 		/obj/item/rogueweapon/scabbard/sheath/aavnik,
-		/obj/item/rogueweapon/whip/nagaika,
+		/obj/item/rogueweapon/whip/nagaika
 		)
 	H.dna.species.soundpack_m = new /datum/voicepack/male/warrior()
 
@@ -99,7 +99,7 @@
 
 /obj/item/rogueweapon/scabbard/sheath/aavnik/Initialize(mapload)
 	. = ..()
-	if(!sheathed)
+	if(!hol_comp.sheathed)
 		var/obj/item/rogueweapon/huntingknife/D = new(src)
-		sheathed = D
+		hol_comp.sheathed = D
 		update_icon()

@@ -41,7 +41,10 @@
 				return DICE_WIN
 
 /mob/living/carbon/proc/rollfrenzy()
+	if(HAS_TRAIT(src, TRAIT_TORPOR))
+		return
 	if(client)
+		beast_heartbeat_pulse()
 		if(clan)
 			clan.frenzy_message(src)
 		var/check = dice_roll(max(1, round(humanity/2)), min(frenzy_chance_boost, frenzy_hardness), src)
@@ -67,8 +70,12 @@
 	if(HAS_TRAIT(src, TRAIT_IN_FRENZY))
 		return
 	ADD_TRAIT(src, TRAIT_IN_FRENZY, MAGIC_TRAIT)
+	if(!clan)
+		for(var/obj/item/I in held_items)
+			if(I.force >= 10)
+				ADD_TRAIT(I, TRAIT_NODROP, "frenzy")
 	log_combat(src, src, "enters frenzy!")
-	add_client_colour(/datum/client_colour/glass_colour/red)
+	beast_take_over()
 	GLOB.frenzy_list += src
 
 /mob/living/carbon/proc/exit_frenzymod()
@@ -76,7 +83,9 @@
 		return
 
 	REMOVE_TRAIT(src, TRAIT_IN_FRENZY, MAGIC_TRAIT)
-	remove_client_colour(/datum/client_colour/glass_colour/red)
+	for(var/obj/item/I in held_items)
+		REMOVE_TRAIT(I, TRAIT_NODROP, "frenzy")
+	beast_release()
 	log_combat(src, src, "exits frenzy!")
 	GLOB.frenzy_list -= src
 	clear_frenzy_cache()
@@ -126,7 +135,7 @@
 					var/obj/item/grabbing/bite/bite = H.mouth
 					if(istype(bite))
 						qdel(bite)
-					if(L.bloodpool && L.stat != DEAD && last_drinkblood_use + 9.5 SECONDS <= world.time)
+					if(can_frenzy_feed_on(L) && last_drinkblood_use + 9.5 SECONDS <= world.time)
 						if(!H.mouth) // Only bite if mouth is free
 							if(L.pulledby != src)
 								L.grabbedby(src)
@@ -145,31 +154,57 @@
 			if(isliving(frenzy_target))
 				var/mob/living/L = frenzy_target
 				if(L.stat != DEAD)
-					a_intent = INTENT_HARM
-					if(last_rage_hit+5 < world.time)
-						last_rage_hit = world.time
-						UnarmedAttack(L)
+					var/obj/item/weapon = get_active_held_item()
+					if(!weapon || weapon.force < 10)
+						weapon = null
+						for(var/obj/item/rogueweapon/I in GetAllContents(/obj/item/rogueweapon))
+							if(I.force >= 10)
+								dropItemToGround(get_active_held_item())
+								if(putItemFromInventoryInHandIfPossible(I, active_hand_index))
+									weapon = I
+								break
+					if(weapon)
+						ADD_TRAIT(weapon, TRAIT_NODROP, "frenzy")
+						if(next_move <= world.time)
+							rog_intent_change(1)
+							used_intent = a_intent
+							weapon.melee_attack_chain(src, L)
+					else
+						a_intent = INTENT_HARM
+						if(last_rage_hit+5 < world.time)
+							last_rage_hit = world.time
+							UnarmedAttack(L)
 		else
 			frenzy_pathfind_to_target()
 			face_atom(frenzy_target)
 
 	// Continue the frenzy loop
-	addtimer(CALLBACK(src, PROC_REF(frenzystep)), total_multiplicative_slowdown())
+	addtimer(CALLBACK(src, PROC_REF(frenzystep)), total_multiplicative_slowdown(), TIMER_UNIQUE | TIMER_NO_HASH_WAIT)
+
+/mob/living/carbon/proc/can_frenzy_feed_on(atom/prey)
+	if(prey == src || !ishuman(prey))
+		return FALSE
+	var/mob/living/carbon/human/victim = prey
+	if(victim.stat == DEAD)
+		return FALSE
+	return victim.get_blood_volume() > 0 && victim.get_bloodpool() > 0
 
 /mob/living/carbon/proc/get_frenzy_targets()
 	var/list/targets = list()
 	if(clan)
-		for(var/mob/living/L in oviewers(7, src))
-			if(L.bloodpool > 50 && L.stat != DEAD)
-				targets += L
-				if(L == frenzy_target)
-					return L
+		for(var/mob/living/carbon/human/H in oviewers(7, src))
+			if(!can_frenzy_feed_on(H))
+				continue
+			targets += H
+			if(H == frenzy_target)
+				return H
 	else
 		for(var/mob/living/L in oviewers(7, src))
-			if(L.stat != DEAD)
-				targets += L
-				if(L == frenzy_target)
-					return L
+			if(L == src || L.stat == DEAD)
+				continue
+			targets += L
+			if(L == frenzy_target)
+				return L
 	if(length(targets) > 0)
 		return pick(targets)
 	else

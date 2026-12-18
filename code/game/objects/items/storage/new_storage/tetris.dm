@@ -792,7 +792,8 @@
 	else
 		//Being destroyed, just move to nullspace now (so it's not in contents for the icon update)
 		removed.moveToNullspace()
-	removed.update_icon()
+	if(!QDELETED(removed))
+		removed.update_icon()
 	update_icon()
 	refresh_mob_views()
 	return TRUE
@@ -802,7 +803,7 @@
 	icon_state = "close"
 	var/locked = TRUE
 
-/atom/movable/screen/close/Click(location, control, params)
+/atom/movable/screen/close/handle_click(location, control, params)
 	. = ..()
 	var/datum/component/storage/storage_master = master
 	var/list/modifiers = params2list(params)

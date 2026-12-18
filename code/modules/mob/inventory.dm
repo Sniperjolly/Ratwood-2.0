@@ -12,6 +12,15 @@
 	return get_item_for_held_index(get_inactive_hand_index())
 
 
+//Returns a list of items in both hands
+/mob/proc/get_held_items()
+	var/list/obj/item/held_item = list()
+	held_item += get_active_held_item()
+	held_item += get_inactive_held_item()
+
+	return held_item
+
+
 //Finds the opposite index for the active one (eg: upper left arm will find the item in upper right arm)
 //So we're treating each "pair" of limbs as a team, so "both" refers to them
 /mob/proc/get_inactive_hand_index()
@@ -157,6 +166,9 @@
 	if(get_item_for_held_index(hand_index) != null)
 		return FALSE
 //		dropItemToGround(get_item_for_held_index(hand_index), force = TRUE)
+	// For View Forensics. Every way into a hand ends here: clicking, quickdraw, telekinesis, pickpocketing.
+	// A null loc is a new item or one moved between my own slots, and nothing else is checked for mobs without a player
+	var/picked_up = ckey && I.loc && get(I, /mob) != src
 	I.forceMove(src)
 	held_items[hand_index] = I
 	I.layer = ABOVE_HUD_LAYER
@@ -175,6 +187,8 @@
 	if(hud_used)
 		hud_used.throw_icon?.update_icon()
 		hud_used.give_intent?.update_icon()
+	if(picked_up)
+		I.add_forensic_action(src, "picked up", routine = TRUE)
 	return hand_index
 
 //Puts the item into the first available left hand if possible and calls all necessary triggers/updates. returns 1 on success.
@@ -191,9 +205,8 @@
 /mob/living/put_in_hand_check(obj/item/I)
 	if(I.twohands_required && get_inactive_held_item())
 		return FALSE
-	if((I.is_silver || I.smeltresult == /obj/item/ingot/silver) && (HAS_TRAIT(src, TRAIT_SILVER_WEAK) &&  !has_status_effect(STATUS_EFFECT_ANTIMAGIC)))
-		var/datum/antagonist/vampire/V_lord = mind?.has_antag_datum(/datum/antagonist/vampire)
-		if(!istype(V_lord) || V_lord?.generation < GENERATION_METHUSELAH)
+	if((I.is_silver || I.smeltresult == /obj/item/ingot/silver) && HAS_TRAIT(src, TRAIT_SILVER_WEAK))
+		if(get_vampire_generation() < GENERATION_METHUSELAH)
 			to_chat(src, span_userdanger("I can't pick up the silver, it is my BANE!"))
 			Knockdown(10)
 			Paralyze(10)
@@ -308,7 +321,7 @@
 		if(istype(src, /mob/living/carbon/human))
 			// Putting things into hands is a null loc ref why? no idea! But this works for now...
 			// Because the only alternative is removing something from someone, which puts it on the floor.
-			if(newloc == null) 
+			if(newloc == null)
 				var/mob/living/carbon/human/H = src
 				for(var/Item in H.get_equipped_items()) // Find this item
 					if(Item == I)
@@ -321,12 +334,11 @@
 	if(atkswinging)
 		stop_attack(FALSE)
 	if(I)
-		if(client)
-			client.screen -= I
+		remove_screen_object(I)
 		I.layer = initial(I.layer)
 		I.plane = initial(I.plane)
 		I.appearance_flags &= ~NO_CLIENT_COLOR
-		if(!no_move && !(I.item_flags & DROPDEL))	//item may be moved/qdel'd immedietely, don't bother moving it
+		if(!no_move && !(I.item_flags & DROPDEL) && !QDELETED(I)) //item may be moved/qdel'd immedietely, don't bother moving it
 			if (isnull(newloc))
 				I.moveToNullspace()
 			else
@@ -469,6 +481,10 @@
 	set name = "quick-equip"
 	set hidden = 1
 
+	DEFAULT_QUEUE_OR_CALL_VERB(VERB_CALLBACK(src, PROC_REF(execute_quick_equip)))
+
+///proc extender of [/mob/verb/quick_equip] used to make the verb queuable if the server is overloaded
+/mob/proc/execute_quick_equip()
 	var/obj/item/I = get_active_held_item()
 	if (I)
 		I.equip_to_best_slot(src)

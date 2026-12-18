@@ -13,7 +13,7 @@
 				if(loc.can_see_sky())
 					to_chat(H, span_userdanger("The moonlight scorns me... It is too late."))
 					owner.current.playsound_local(get_turf(owner.current), 'sound/music/wolfintro.ogg', 80, FALSE, pressure_affected = FALSE)
-					H.flash_fullscreen("redflash3")
+					H.fullscreen_redflash("redflash3")
 					transforming = world.time // timer
 
 	// Begin transformation
@@ -24,7 +24,7 @@
 			transformed = TRUE // Mark as transformed
 
 		else if (world.time >= transforming + 25 SECONDS) // Stage 2
-			H.flash_fullscreen("redflash3")
+			H.fullscreen_redflash("redflash3")
 			H.emote("agony", forced = TRUE)
 			to_chat(H, span_userdanger("UNIMAGINABLE PAIN!"))
 			H.Stun(30)
@@ -37,9 +37,6 @@
 
 	// Werewolf reverts to human form during the day
 	else if(transformed)
-		H.real_name = wolfname
-		H.name = wolfname
-
 		if(GLOB.tod != "night")
 			if(!untransforming)
 				untransforming = world.time // Start untransformation phase
@@ -51,7 +48,7 @@
 				untransforming = FALSE // Reset untransforming phase
 
 			else if (world.time >= untransforming) // Alert player
-				H.flash_fullscreen("redflash1")
+				H.fullscreen_redflash("redflash1")
 				to_chat(H, span_warning("Daylight shines around me... the curse begins to fade."))
 
 
@@ -83,10 +80,17 @@
 
 	var/mob/living/carbon/human/species/werewolf/W = new ww_path(loc)
 
+
 	W.set_patron(src.patron)
-	W.gender = gender
+	W.set_gender(gender)
 	W.regenerate_icons()
 	W.stored_mob = src
+
+	//Set the werewolf's name from the antagonist datum
+	var/datum/antagonist/werewolf/Were = mind.has_antag_datum(/datum/antagonist/werewolf/)
+	if(Were)
+		W.real_name = Were.wolfname
+		W.name = Were.wolfname
 	W.limb_destroyer = TRUE
 	W.ambushable = FALSE
 	W.cmode_music = 'sound/music/cmode/antag/combat_darkstar.ogg'
@@ -114,14 +118,21 @@
 	to_chat(W, span_userdanger("I transform into a horrible beast!"))
 	W.emote("rage")
 
-	if(getorganslot(ORGAN_SLOT_PENIS))
-		W.internal_organs_slot[ORGAN_SLOT_PENIS] = /obj/item/organ/penis/knotted/big
-	if(getorganslot(ORGAN_SLOT_TESTICLES))
-		W.internal_organs_slot[ORGAN_SLOT_TESTICLES] = /obj/item/organ/testicles
-	if(getorganslot(ORGAN_SLOT_BREASTS))
-		W.internal_organs_slot[ORGAN_SLOT_BREASTS] = /obj/item/organ/breasts
-	if(getorganslot(ORGAN_SLOT_VAGINA))
-		W.internal_organs_slot[ORGAN_SLOT_VAGINA] = /obj/item/organ/vagina
+	var/static/list/beast_genitals = list(
+		ORGAN_SLOT_PENIS = /obj/item/organ/penis/knotted/big,
+		ORGAN_SLOT_TESTICLES = /obj/item/organ/testicles,
+		ORGAN_SLOT_BREASTS = /obj/item/organ/breasts,
+		ORGAN_SLOT_VAGINA = /obj/item/organ/vagina,
+	)
+	for(var/slot in beast_genitals)
+		if(getorganslot(slot) && !W.getorganslot(slot))
+			var/organ_type = beast_genitals[slot]
+			var/obj/item/organ/genital = new organ_type()
+			genital.Insert(W, TRUE, FALSE)
+	var/obj/item/organ/penis/old_penis = getorganslot(ORGAN_SLOT_PENIS)
+	if(old_penis?.massive)
+		var/obj/item/organ/penis/beast_penis = W.getorganslot(ORGAN_SLOT_PENIS)
+		beast_penis?.set_massive(TRUE)
 
 	W.adjust_skillrank(/datum/skill/combat/wrestling, 5, TRUE)
 	W.adjust_skillrank(/datum/skill/combat/unarmed, 5, TRUE)

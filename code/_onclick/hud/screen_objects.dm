@@ -12,6 +12,7 @@
 	layer = HUD_LAYER
 	plane = HUD_PLANE
 	appearance_flags = APPEARANCE_UI
+	blockscharging = TRUE
 	var/obj/master = null	//A reference to the object in the slot. Grabs or items, generally.
 	var/datum/hud/hud = null // A reference to the owner HUD, if any.
 	var/lastclick
@@ -21,6 +22,8 @@
 	if(hud)
 		UnregisterSignal(hud, COMSIG_QDELETING)
 	master = null
+	if(hud?.mymob?.client)
+		hud?.mymob?.client?.screen -= src
 	hud = null
 	return ..()
 
@@ -54,14 +57,21 @@
 		else if(is_rogueheat_palette_icon(component.icon))
 			component.icon = prefs.get_rogueheat_icon()
 
+/atom/movable/screen/proc/allow_click_from(mob/user)
+	return !(hud?.mymob && hud.mymob != user)
+
 /atom/movable/screen/Click(location, control, params)
 	if(!usr || !usr.client)
 		return FALSE
-	var/mob/user = usr
-	var/paramslist = params2list(params)
-	if(paramslist["shift"] && paramslist["left"]) // screen objects don't do the normal Click() stuff so we'll cheat
-		examine_ui(user)
+	if(!allow_click_from(usr))
 		return FALSE
+	return handle_click(location, control, params)
+
+/atom/movable/screen/proc/handle_click(location, control, params)
+	var/list/paramslist = params2list(params)
+	if(paramslist["shift"] && paramslist["left"]) // screen objects don't do the normal Click() stuff so we'll cheat
+		examine_ui(usr)
+	return FALSE
 
 /atom/movable/screen/proc/examine_ui(mob/user)
 	var/list/inspec = list("----------------------")
@@ -140,7 +150,7 @@
 	plane = HUD_PLANE
 	name = "swap hand"
 
-/atom/movable/screen/swap_hand/Click()
+/atom/movable/screen/swap_hand/handle_click()
 	// At this point in client Click() code we have passed the 1/10 sec check and little else
 	// We don't even know if it's a middle click
 	if(world.time <= usr.next_move)
@@ -156,22 +166,28 @@
 	icon_state = "skills"
 	screen_loc = ui_skill_menu
 
-/atom/movable/screen/skills/Click(location, control, params)
+/atom/movable/screen/skills/allow_click_from(mob/user)
+	return TRUE // read-only, observers may inspect skills
+
+/atom/movable/screen/skills/handle_click(location, control, params)
 	var/list/modifiers = params2list(params)
+	//An observer looking through this HUD reads the owner, not itself.
+	var/mob/living/owner = hud?.mymob || usr
+	if(!isliving(owner) || (owner != usr && !isobserver(usr)))
+		return
 
 	if(modifiers["right"])
 		var/ht
-		var/mob/living/L = usr
-		to_chat(L, "*----*")
-		if(ishuman(usr))
-			var/mob/living/carbon/human/M = usr
+		to_chat(usr, "*----*")
+		if(ishuman(owner))
+			var/mob/living/carbon/human/M = owner
 			if(length(M.vices))
 				for(var/datum/charflaw/vice in M.vices)
-					to_chat(M, "<span class='info'><small>[vice.desc]</small></span>")
-				to_chat(M, "*----*")
+					to_chat(usr, "<span class='info'><small>[vice.desc]</small></span>")
+				to_chat(usr, "*----*")
 			else if(M.charflaw)
-				to_chat(M, "<span class='info'>[M.charflaw.desc]</span>")
-				to_chat(M, "*----*")
+				to_chat(usr, "<span class='info'>[M.charflaw.desc]</span>")
+				to_chat(usr, "*----*")
 			if(M.mind)
 				if(M.mind.language_holder)
 					var/finn
@@ -180,24 +196,27 @@
 							continue
 						var/datum/language/LA = new X()
 						finn = TRUE
-						to_chat(M, "<span class='info'>[LA.name] - ,[LA.key]</span>")
+						to_chat(usr, "<span class='info'>[LA.name] - ,[LA.key]</span>")
 					if(!finn)
-						to_chat(M, "<span class='warning'>I don't know any languages.</span>")
-					else // open_language_menu
-						to_chat(M, "<a href='?src=[REF(M)];task=open_language_menu;'>Language Menu</a>")
-					to_chat(M, "*----*")
+						to_chat(usr, "<span class='warning'>I don't know any languages.</span>")
+					else if(owner == usr) // open_language_menu
+						to_chat(usr, "<a href='?src=[REF(M)];task=open_language_menu;'>Language Menu</a>")
+					to_chat(usr, "*----*")
 		for(var/X in GLOB.roguetraits)
-			if(HAS_TRAIT(L, X))
-				to_chat(L, "[X] - <span class='info'>[GLOB.roguetraits[X]]</span>")
+			if(HAS_TRAIT(owner, X))
+				to_chat(usr, "[X] - <span class='info'>[GLOB.roguetraits[X]]</span>")
 				ht = TRUE
 		if(!ht)
-			to_chat(L, "<span class='warning'>I have no special traits.</span>")
-		to_chat(L, "*----*")
+			to_chat(usr, "<span class='warning'>I have no special traits.</span>")
+		to_chat(usr, "*----*")
 		return
 
-	if(ishuman(usr))
-		var/mob/living/carbon/human/H = usr
-		H.print_levels(H)
+	if(ishuman(owner))
+		var/mob/living/carbon/human/H = owner
+		if(H != usr) //Watching someone else, so name the sheet and show their stats too.
+			to_chat(usr, "<span class='notice'><b>[H.real_name]</b></span>")
+			H.print_stats(usr)
+		H.ensure_skills().print_levels(usr)
 
 /atom/movable/screen/craft
 	name = "crafting menu"
@@ -205,7 +224,7 @@
 	screen_loc = rogueui_craft
 	var/last_craft
 
-/atom/movable/screen/craft/Click(location, control, params)
+/atom/movable/screen/craft/handle_click(location, control, params)
 	var/list/modifiers = params2list(params)
 	if(world.time < lastclick + 3 SECONDS)
 		return
@@ -240,7 +259,7 @@
 	icon_state = "area_edit"
 	screen_loc = ui_building
 
-/atom/movable/screen/area_creator/Click()
+/atom/movable/screen/area_creator/handle_click()
 	if(usr.incapacitated() || (isobserver(usr) && !IsAdminGhost(usr)))
 		return TRUE
 	var/area/A = get_area(usr)
@@ -254,7 +273,7 @@
 	icon_state = "talk_wheel"
 	screen_loc = ui_language_menu
 
-/atom/movable/screen/language_menu/Click()
+/atom/movable/screen/language_menu/handle_click()
 	var/mob/M = usr
 	var/datum/language_holder/H = M.get_language_holder()
 	H.open_language_menu(usr)
@@ -299,7 +318,7 @@
 	hover_preview_layer.color = can_equip ? "#c5c5c5" : "#fd0279"
 
 
-/atom/movable/screen/inventory/Click(location, control, params)
+/atom/movable/screen/inventory/handle_click(location, control, params)
 	// At this point in client Click() code we have passed the 1/10 sec check and little else
 	// We don't even know if it's a middle click
 	if(world.time <= usr.next_move)
@@ -440,7 +459,7 @@
 /atom/movable/screen/inventory/hand/add_overlays()
 	return
 
-/atom/movable/screen/inventory/hand/Click(location, control, params)
+/atom/movable/screen/inventory/hand/handle_click(location, control, params)
 	// At this point in client Click() code we have passed the 1/10 sec check and little else
 	// We don't even know if it's a middle click
 	var/mob/user = hud?.mymob
@@ -467,7 +486,7 @@
 	. = ..()
 	master = new_master
 
-/atom/movable/screen/close/Click()
+/atom/movable/screen/close/handle_click()
 	var/datum/component/storage/S = master
 	S.hide_from(usr)
 	return TRUE
@@ -478,7 +497,7 @@
 	layer = HUD_LAYER
 	plane = HUD_PLANE
 
-/atom/movable/screen/drop/Click()
+/atom/movable/screen/drop/handle_click()
 	if(ismob(usr))
 		var/mob/M = usr
 		M.playsound_local(M, 'sound/misc/click.ogg', 100)
@@ -490,10 +509,10 @@
 	icon_state = "help"
 	screen_loc = ui_acti
 
-/atom/movable/screen/act_intent/Click(location, control, params)
+/atom/movable/screen/act_intent/handle_click(location, control, params)
 	usr.a_intent_change(INTENT_HOTKEY_RIGHT)
 
-/atom/movable/screen/act_intent/segmented/Click(location, control, params)
+/atom/movable/screen/act_intent/segmented/handle_click(location, control, params)
 	if(usr.client.prefs.toggles & INTENT_STYLE)
 		var/_x = text2num(params2list(params)["icon-x"])
 		var/_y = text2num(params2list(params)["icon-y"])
@@ -538,8 +557,6 @@
 /atom/movable/screen/act_intent/rogintent/Destroy()
 	QDEL_LIST(intent_slots)
 	QDEL_LIST(border_slots)
-	intent_slots = null
-	border_slots = null
 	return ..()
 
 /atom/movable/screen/act_intent/rogintent/proc/reset_rogintent_layers()
@@ -581,14 +598,13 @@
 	else
 		var/lol = 0
 		var/list/used = intentsr
-		var/roguehud_icon = get_roguehud_icon()
 		if(hud.mymob.active_hand_index == 1)
 			used = intentsl
 		for(var/datum/intent/intenty in used)
 			lol++
 			if(lol > length(intent_slots))
 				break
-			set_rogintent_slot(intent_slots[lol], intenty.icon_state, lol, 0.02, roguehud_icon)
+			set_rogintent_slot(intent_slots[lol], intenty.icon_state, lol, 0.02, intenty.icon)
 		var/mob/living/owner = hud?.mymob
 		if(owner)
 			switch_intent(owner.r_index, owner.l_index, oactive)
@@ -613,7 +629,7 @@
 			set_rogintent_slot(border_slots[1], "intentselected", used_index, 0.01, roguehud_icon)
 			set_rogintent_slot(border_slots[2], used, other, 0.01, roguehud_icon)
 
-/atom/movable/screen/act_intent/rogintent/Click(location, control, params)
+/atom/movable/screen/act_intent/rogintent/handle_click(location, control, params)
 
 	var/list/modifiers = params2list(params)
 
@@ -706,7 +722,7 @@
 	if(input in 1 to 4)
 		icon_state = "mmbintents[input]"
 
-/atom/movable/screen/quad_intents/Click(location, control, params)
+/atom/movable/screen/quad_intents/handle_click(location, control, params)
 	if(ismob(usr))
 		var/mob/M = usr
 		M.playsound_local(M, 'sound/misc/click.ogg', 100)
@@ -714,7 +730,7 @@
 	var/_y = text2num(params2list(params)["icon-y"])
 
 	if(_y<=9)
-		usr.mmb_intent_change(QINTENT_STEAL)
+		usr.mmb_intent_change(QINTENT_SPECIAL)
 
 	else if(_y>=9 && _y<=16)
 		usr.mmb_intent_change(QINTENT_KICK)
@@ -740,7 +756,7 @@
 		giving = 0
 	update_icon()
 
-/atom/movable/screen/give_intent/Click(location, control, params)
+/atom/movable/screen/give_intent/handle_click(location, control, params)
 	if(ismob(usr))
 		var/mob/M = usr
 		M.playsound_local(M, 'sound/misc/click.ogg', 100)
@@ -766,7 +782,7 @@
 /atom/movable/screen/def_intent/update_icon()
 	icon_state = "def[hud.mymob.d_intent]n"
 
-/atom/movable/screen/def_intent/Click(location, control, params)
+/atom/movable/screen/def_intent/handle_click(location, control, params)
 	var/_y = text2num(params2list(params)["icon-y"])
 
 	if(_y>=0 && _y<17)
@@ -784,7 +800,7 @@
 /atom/movable/screen/cmode/update_icon()
 	icon_state = "combat[hud.mymob.cmode]"
 
-/atom/movable/screen/cmode/Click(location, control, params)
+/atom/movable/screen/cmode/handle_click(location, control, params)
 	var/list/modifiers = params2list(params)
 	if(isliving(usr))
 		var/mob/living/L = usr
@@ -814,7 +830,7 @@
 	name = "run/walk toggle"
 	icon_state = "running"
 
-/atom/movable/screen/mov_intent/Click(location, control, params)
+/atom/movable/screen/mov_intent/handle_click(location, control, params)
 	toggle(usr)
 
 /atom/movable/screen/mov_intent/update_icon_state()
@@ -835,22 +851,22 @@
 	icon_state = "sneak0"
 	screen_loc = rogueui_moves
 
-/atom/movable/screen/rogmove/Click(location, control, params)
+/atom/movable/screen/rogmove/handle_click(location, control, params)
 	var/mob/M = usr
 	toggle(M)
 
 /atom/movable/screen/rogmove/proc/toggle(mob/user)
 	if(isobserver(user))
 		return
-	if(user.m_intent == MOVE_INTENT_SNEAK)
-		user.toggle_rogmove_intent(MOVE_INTENT_WALK)
+	if(user.get_controlled_movement_intent() == MOVE_INTENT_SNEAK)
+		user.request_movement_intent(MOVE_INTENT_WALK)
 	else
-		user.toggle_rogmove_intent(MOVE_INTENT_SNEAK)
+		user.request_movement_intent(MOVE_INTENT_SNEAK)
 	update_icon_state()
 	user.update_sneak_invis()
 
 /atom/movable/screen/rogmove/update_icon_state()
-	if(hud?.mymob?.m_intent == MOVE_INTENT_SNEAK)
+	if(hud?.mymob?.get_controlled_movement_intent() == MOVE_INTENT_SNEAK)
 		icon_state = "sneak1"
 	else
 		icon_state = "sneak0"
@@ -864,14 +880,14 @@
 /atom/movable/screen/rogmove/sprint/toggle(mob/user)
 	if(isobserver(user))
 		return
-	if(user.m_intent == MOVE_INTENT_RUN)
-		user.toggle_rogmove_intent(MOVE_INTENT_WALK)
+	if(user.get_controlled_movement_intent() == MOVE_INTENT_RUN)
+		user.request_movement_intent(MOVE_INTENT_WALK)
 	else
-		user.toggle_rogmove_intent(MOVE_INTENT_RUN)
+		user.request_movement_intent(MOVE_INTENT_RUN)
 	update_icon_state()
 
 /atom/movable/screen/rogmove/sprint/update_icon_state()
-	if(hud?.mymob?.m_intent == MOVE_INTENT_RUN)
+	if(hud?.mymob?.get_controlled_movement_intent() == MOVE_INTENT_RUN)
 		icon_state = "sprint1"
 	else
 		icon_state = "sprint0"
@@ -906,7 +922,7 @@
 		icon = 'icons/mob/advsetup.dmi'
 		animate(src, alpha = 255, time = 30)
 
-/atom/movable/screen/advsetup/Click(location,control,params)
+/atom/movable/screen/advsetup/handle_click(location,control,params)
 	if(!hud)
 		qdel(src)
 		return
@@ -924,15 +940,25 @@
 	name = "eye intent"
 	icon = 'icons/mob/roguehud.dmi'
 	icon_state = "eye"
+	var/iris_color
+	var/atom/movable/screen/hud_component/layer/iris
 
-/atom/movable/screen/eye_intent/Click(location,control,params)
+/atom/movable/screen/eye_intent/New()
+	. = ..()
+	iris = create_hud_component_layer(layer_offset = 0.01)
+
+/atom/movable/screen/eye_intent/Destroy()
+	QDEL_NULL(iris)
+	return ..()
+
+/atom/movable/screen/eye_intent/handle_click(location,control,params)
 	var/list/modifiers = params2list(params)
-	var/_y = text2num(params2list(params)["icon-y"])
+	var/_y = text2num(modifiers["icon-y"])
 
 	hud.mymob.playsound_local(hud.mymob, 'sound/misc/click.ogg', 100)
 	if(isliving(hud?.mymob))
 		var/mob/living/L = hud.mymob
-		if(L.eyesclosed)
+		if(L.eyesclosed && !(SEND_SIGNAL(L, COMSIG_LIVING_TRY_OPEN_EYES) & COMPONENT_BLOCK_OPEN_EYES))
 			L.eyesclosed = 0
 			L.cure_blind("eyelids")
 
@@ -942,6 +968,7 @@
 				var/mob/living/L = hud.mymob
 				L.eyesclosed = 1
 				L.become_blind("eyelids")
+				SEND_SIGNAL(L, COMSIG_LIVING_CLOSED_EYES)
 		else
 			toggle(usr)
 
@@ -956,38 +983,25 @@
 			var/mob/living/L = hud.mymob
 			L.look_around()
 
-/atom/movable/screen/eye_intent/update_icon_state()
-	. = ..()
-	var/mob/living/L = hud.mymob
-	if(!istype(L))
-		icon_state = "eye"
+/atom/movable/screen/eye_intent/update_icon()
+	var/mob/living/L = hud?.mymob
+	var/new_state = "eye"
+	if(istype(L))
+		if(L.eyesclosed)
+			new_state = "eye_closed"
+		else if(L.tempfixeye)
+			new_state = "eye_target"
+		else if(L.fixedeye)
+			new_state = "eye_fixed"
+	var/mob/living/carbon/human/human = L
+	var/new_color = ishuman(human) ? human.get_eye_color() : null
+	if(new_state == icon_state && new_color == iris_color)
 		return
-	if(L.eyesclosed)
-		icon_state = "eye_closed"
-	else if(L.tempfixeye)
-		icon_state = "eye_target"
-	else if(L.fixedeye)
-		icon_state = "eye_fixed"
-	else
-		icon_state = "eye"
-
-/atom/movable/screen/eye_intent/update_overlays()
-	. = ..()
-	var/mob/living/carbon/human/human = hud.mymob
-	if(!istype(human))
-		return
-	var/mutable_appearance/iris = mutable_appearance(src.icon, "oeye")
-	switch(icon_state)
-		if("eye_closed")
-			iris.icon_state = "oeye_closed"
-		if("eye_target")
-			iris.icon_state = "oeye_target"
-		if("eye_fixed")
-			iris.icon_state = "oeye_fixed"
-		else
-			iris.icon_state = "oeye"
-	iris.color = human.get_eye_color()
-	. += iris
+	icon_state = new_state
+	iris_color = new_color
+	iris.icon = icon
+	iris.icon_state = iris_color ? "o[icon_state]" : null
+	iris.color = iris_color
 
 /atom/movable/screen/eye_intent/proc/toggle(mob/user)
 	if(isobserver(user))
@@ -998,7 +1012,7 @@
 	name = "stop pulling"
 	icon_state = "pull"
 
-/atom/movable/screen/pull/Click()
+/atom/movable/screen/pull/handle_click()
 	if(isobserver(usr))
 		return
 	usr.stop_pulling()
@@ -1015,7 +1029,7 @@
 	layer = HUD_LAYER
 	plane = HUD_PLANE
 
-/atom/movable/screen/rest/Click()
+/atom/movable/screen/rest/handle_click()
 	if(isliving(usr))
 		var/mob/living/L = usr
 		L.lay_down()
@@ -1036,7 +1050,7 @@
 	layer = HUD_LAYER
 	plane = HUD_PLANE
 
-/atom/movable/screen/restup/Click(location, control, params)
+/atom/movable/screen/restup/handle_click(location, control, params)
 	var/paramslist = params2list(params)
 
 	if(isliving(usr))
@@ -1052,7 +1066,7 @@
 	layer = HUD_LAYER
 	plane = HUD_PLANE
 
-/atom/movable/screen/restdown/Click(location, control, params)
+/atom/movable/screen/restdown/handle_click(location, control, params)
 	var/paramslist = params2list(params)
 
 	if(isliving(usr))
@@ -1078,7 +1092,7 @@
 	. = ..()
 	master = new_master
 
-/atom/movable/screen/storage/Click(location, control, params)
+/atom/movable/screen/storage/handle_click(location, control, params)
 	var/list/modifiers = params2list(params)
 	if(modifiers["right"])
 		if(master)
@@ -1109,7 +1123,7 @@
 	icon_state = "catch0"
 	var/throwy = 0
 
-/atom/movable/screen/throw_catch/Click()
+/atom/movable/screen/throw_catch/handle_click()
 	if(iscarbon(usr))
 		var/mob/living/carbon/C = usr
 		C.toggle_throw_mode()
@@ -1166,7 +1180,7 @@
 	highlight_tokens = null
 	return ..()
 
-/atom/movable/screen/zone_sel/Click(location, control,params)
+/atom/movable/screen/zone_sel/handle_click(location, control,params)
 	if(isobserver(usr))
 		return
 
@@ -1503,12 +1517,14 @@
 		if(H.get_bodypart(BODY_ZONE_TAUR))
 			missing_bodyparts_zones -= BODY_ZONE_L_LEG
 			missing_bodyparts_zones -= BODY_ZONE_R_LEG
-		var/nopain = HAS_TRAIT(H, TRAIT_NOPAIN)
+		var/nopain = HAS_TRAIT(H, TRAIT_NOPAIN) \
+			&& !H.has_status_effect(/datum/status_effect/fire_handler/fire_stacks/sunder) \
+			&& !H.has_status_effect(/datum/status_effect/fire_handler/fire_stacks/sunder/blessed)
 		for(var/X in H.bodyparts)
 			var/obj/item/bodypart/BP = X
 			if(BP.body_zone in missing_bodyparts_zones)
 				continue
-			var/damage = min(BP.burn_dam + BP.brute_dam, BP.max_damage)
+			var/damage = BP.is_organic_limb() ? min(BP.burn_dam + BP.brute_dam, BP.max_damage) : 0 // prosthetic damage only shows on self examine
 			var/comparison = BP.max_damage ? (damage / BP.max_damage) : 0
 			var/wound_alpha = clamp(round((comparison * 255) * 2), 0, 255)
 			var/has_bleed = BP.get_hud_bleed_rate() > 0
@@ -1581,9 +1597,11 @@
 	highlight.layer = ABOVE_HUD_LAYER + 0.9 + (slot_index * 0.001)
 	highlight.plane = ABOVE_HUD_PLANE
 	animate(highlight, alpha = 0, time = 20, easing = EASE_IN)
-	spawn(20)
-		if(highlight_tokens[slot_index] == current_token)
-			highlight.color = null
+	addtimer(CALLBACK(src, PROC_REF(clear_stale_highlight), highlight, slot_index, current_token), 20)
+
+/atom/movable/screen/zone_sel/proc/clear_stale_highlight(atom/movable/screen/hud_component/layer/highlight, slot_index, token)
+	if(highlight_tokens && highlight_tokens[slot_index] == token)
+		highlight.color = null
 
 /atom/movable/screen/zone_sel/robot
 	icon = 'icons/mob/screen_cyborg.dmi'
@@ -1624,7 +1642,7 @@
 	name = "health doll"
 	screen_loc = rogueui_targetdoll
 
-/atom/movable/screen/healthdoll/Click(location, control, params)
+/atom/movable/screen/healthdoll/handle_click(location, control, params)
 	if (ishuman(usr))
 		var/mob/living/carbon/human/H = usr
 		H.check_for_injuries(H)
@@ -1682,7 +1700,7 @@
 	if(indicator.color)
 		indicator.color = null
 
-/atom/movable/screen/healths/blood/Click(location, control, params)
+/atom/movable/screen/healths/blood/handle_click(location, control, params)
 	var/list/modifiers = params2list(params)
 	if(ishuman(usr))
 		var/mob/living/carbon/human/H = usr
@@ -1755,6 +1773,18 @@
 	screen_loc = ui_backhudl
 	layer = SPLASHSCREEN_LAYER
 	plane = SPLASHSCREEN_PLANE
+	var/client/holder
+
+/atom/movable/screen/gameover/New(client/C)
+	. = ..()
+	holder = C
+	holder?.screen += src
+
+/atom/movable/screen/gameover/Destroy()
+	if(holder)
+		holder.screen -= src
+		holder = null
+	return ..()
 
 /atom/movable/screen/gameover/proc/Fade(out = FALSE, qdel_after = FALSE)
 	if(QDELETED(src))
@@ -1793,7 +1823,7 @@
 	. = ..()
 	src.parent = parent
 
-/atom/movable/screen/component_button/Click(location, control, params)
+/atom/movable/screen/component_button/handle_click(location, control, params)
 	if(parent)
 		parent.component_click(src, params)
 
@@ -1808,7 +1838,7 @@
 	plane = FULLSCREEN_PLANE
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 
-/atom/movable/screen/backhudl/Click()
+/atom/movable/screen/backhudl/handle_click()
 	return
 
 /atom/movable/screen/backhudl/ghost
@@ -1830,7 +1860,7 @@
 	name = "tile selection indicator"
 	icon_state = "boxoff"
 
-/atom/movable/screen/aim/boxaim/Click()
+/atom/movable/screen/aim/boxaim/handle_click()
 	if(ismob(usr))
 		var/mob/M = usr
 		if(M.boxaim == TRUE)
@@ -1866,43 +1896,65 @@
 	QDEL_NULL(stress_state_layer)
 	return ..()
 
+/atom/movable/screen/stress/Initialize(mapload, ...)
+	. = ..()
+	var/image/mood_base = image(icon, null, "stressback")
+	mood_base.layer = layer - 0.01
+	add_overlay(mood_base)
+
 /atom/movable/screen/stress/update_icon()
-	var/state2use = "stress1"
-	var/mob/living/carbon/human/H = get_human_owner()
-	if(H)
-		if(!HAS_TRAIT(H, TRAIT_NOMOOD))
-			var/stress_amt = H.get_stress_amount()
-			if(stress_amt > 0)
+	var/state2use = "mood_idle"
+
+	var/mob/our_mob = hud?.mymob
+	if(ishuman(our_mob))
+		var/mob/living/carbon/human/H = our_mob
+		//General stress moodlets
+		var/stress_amt = H.get_stress_amount()
+		switch(stress_amt)
+			if(1 to 4)
+				state2use = "stress"
+			if(5 to 14)
 				state2use = "stress2"
-			if(stress_amt >= 5)
+			if(15 to 24)
 				state2use = "stress3"
-			if(stress_amt >= 15)
+			if(25 to 999)
 				state2use = "stress4"
-			if(stress_amt >= 25)
-				state2use = "stress5"
+			if(-4 to -1)
+				state2use = "peace"
+			if(-9 to -5)
+				state2use = "peace2"
+			if(-20 to -10)
+				state2use = "peace3"
+			if(-999 to -21)
+				state2use = "mood_nirvana"
+
+		//Regular overrides for stress
 		if(H.has_status_effect(/datum/status_effect/buff/drunk))
-			state2use = "mood_drunk"
+			state2use = "mood_drunkorhigh"
 		if(H.has_status_effect(/datum/status_effect/buff/druqks))
-			state2use = "mood_drunk"
-		if(H.InFullCritical())
-			state2use = "stress4"
-		if(H.mind)
-			if(H.mind.has_antag_datum(/datum/antagonist/zombie))
-				state2use = "stress4"
-		if(H.stat == DEAD)
+			state2use = "mood_drunkorhigh"
+		if(H.has_status_effect(/datum/status_effect/buff/starsugar))
+			state2use = "mood_starsugar"
+		if(H.has_status_effect(/datum/status_effect/buff/avatar))
+			state2use = "mood_ult"
+
+		//We go down a janky list of exceptions for total overrides
+		if(HAS_TRAIT(H, TRAIT_DETACHED))
+			state2use = "mood_hopeless"
+		else if(H.stat == DEAD)
 			state2use = "mood_dead"
-	if(stress_state_layer)
-		if(stress_state_layer.icon != icon)
-			stress_state_layer.icon = icon
-		if(stress_state_layer.icon_state != state2use)
-			stress_state_layer.icon_state = state2use
-		if(stress_state_layer.alpha != 255)
-			stress_state_layer.alpha = 255
-		if(stress_state_layer.color)
-			stress_state_layer.color = null
+		else if(H.mind?.has_antag_datum(/datum/antagonist/zombie))
+			state2use = "mood_zombidle"
+		else if(H.mind?.has_antag_datum(/datum/antagonist/lich))
+			state2use = "mood_boneidle"
+		else if(H.stat && H.IsSleeping())
+			state2use = "mood_sleep"
+		else if(H.nausea >= 100)
+			state2use = "mood_sick"
+	icon_state = state2use
 
 
-/atom/movable/screen/stress/Click(location,control,params)
+/atom/movable/screen/stress/handle_click(location,control,params)
 	var/list/modifiers = params2list(params)
 
 	if(ishuman(usr))
@@ -1960,7 +2012,10 @@
 				to_chat(M, span_warning("I haven't TRIUMPHED."))
 				return
 			if(alert("Do you want to remember a TRIUMPH?", "", "Yes", "No") == "Yes")
-				M.add_stress(/datum/stressevent/triumph)
+				if(has_world_trait(/datum/world_trait/zizo_noise) && !is_zizo(M))
+					M.add_stress(/datum/stressevent/triumph_noise)
+				else
+					M.add_stress(/datum/stressevent/triumph)
 				M.adjust_triumphs(-1)
 				M.playsound_local(M, 'sound/misc/notice (2).ogg', 100, FALSE)
 				if(M.sexcon)
@@ -2002,7 +2057,7 @@
 			name = L.rmb_intent.name
 			desc = L.rmb_intent.desc
 
-/atom/movable/screen/rmbintent/Click(location,control,params)
+/atom/movable/screen/rmbintent/handle_click(location,control,params)
 	var/list/modifiers = params2list(params)
 
 	if(isliving(usr))
@@ -2074,7 +2129,7 @@
 		holder = null
 	return ..()
 
-/atom/movable/screen/rintent_selection/Click(location,control,params)
+/atom/movable/screen/rintent_selection/handle_click(location,control,params)
 	var/list/modifiers = params2list(params)
 
 	if(isliving(usr))
@@ -2168,17 +2223,76 @@
 			rain_layer.icon_state = "rainlay"
 		rain_layer.alpha = show_rain ? 255 : 0
 
+/**
+ * Renders a vertical bar filled to `ratio` (0-1) by masking a sprite. The `mid_state` and `low_state`
+ * are a separate animated icon state in place of `full_state` at low levels.
+ * args:
+ * 	meter_bar_fill_height: the height of the fill sprite in pixels
+ * 	meter_bar_mid_fraction: the fraction of the bar at which we swap to a mid-warning icon state
+ * 	meter_bar_low_fraction: the fraction of the bar at which we swap to a low-warning icon state
+ * 	meter_bar_fill_anim_time: the base time in deciseconds for the masked fill to slide to a new level
+ * 	meter_bar_fill_anim_scale: extra time in deciseconds added at a full-range change, scaled by how far the fill moves
+ */
+/atom/movable/screen/proc/set_meter_fill(
+	ratio,
+	full_state,
+	mid_state,
+	low_state,
+	meter_bar_fill_height = 47,
+	meter_bar_mid_fraction = 0.2,
+	meter_bar_low_fraction = 0.1,
+	meter_bar_fill_anim_time = 2,
+	meter_bar_fill_anim_scale = 0.4 SECONDS,
+)
+	ratio = clamp(ratio, 0, 1)
+	if(ratio <= meter_bar_low_fraction)
+		icon_state = low_state
+	else if(ratio <= meter_bar_mid_fraction)
+		icon_state = mid_state
+	else
+		icon_state = full_state
+	var/offset = -round((1 - ratio) * meter_bar_fill_height)
+	var/list/existing = filter_data?["meter_fill"]
+	if(existing)
+		var/time = meter_bar_fill_anim_time + round(abs(offset - existing["y"]) / meter_bar_fill_height * meter_bar_fill_anim_scale)
+		transition_filter("meter_fill", list("y" = offset), time, SINE_EASING)
+	else
+		add_filter("meter_fill", 1, alpha_mask_filter(y = offset, icon = icon(icon, full_state)))
+
 /atom/movable/screen/stamina
 	name = "stamina"
 	icon_state = "stam100"
 	icon = 'icons/mob/rogueheat.dmi'
 	screen_loc = rogueui_fat
 
+/atom/movable/screen/stamina/examine_ui(mob/user)
+	if(isliving(user))
+		var/mob/living/L = user
+		var/remaining = max(L.max_stamina - L.stamina, 0)
+		to_chat(user, span_info("<b>Stamina:</b> [round(remaining, 0.1)] / [round(L.max_stamina, 0.1)]"))
+	else
+		..()
+
 /atom/movable/screen/energy
 	name = "energy"
 	icon_state = "energy100"
 	icon = 'icons/mob/rogueheat.dmi'
 	screen_loc = rogueui_fat
+
+/atom/movable/screen/energy/examine_ui(mob/user)
+	if(isliving(user))
+		var/mob/living/L = user
+		to_chat(user, span_info("<b>Energy:</b> [round(L.energy, 0.1)] / [round(L.max_energy, 0.1)]"))
+	else
+		..()
+
+/atom/movable/screen/feint
+	name = "feint"
+	icon_state = "feintbar0"
+	icon = 'icons/mob/roguefeint.dmi'
+	screen_loc = rogueui_feint
+	layer = HUD_LAYER+0.1
+	mouse_opacity = 0
 
 /atom/movable/screen/heatstamover
 	name = ""
@@ -2202,8 +2316,9 @@
 	icon = 'icons/mob/rogueheat.dmi'
 	screen_loc = rogueui_temperature
 	layer = HUD_LAYER+0.1
+	var/heated_tile = FALSE
 
-/atom/movable/screen/temperature/Click(location, control, params)
+/atom/movable/screen/temperature/handle_click(location, control, params)
 	if(ishuman(usr))
 		var/mob/living/carbon/human/H = usr
 		H.check_temperature_state(H)
@@ -2254,7 +2369,12 @@
 	var/atom/movable/screen/readtext/textleft
 	var/reading
 
-/atom/movable/screen/read/Click(location, control, params)
+/atom/movable/screen/read/Destroy()
+	textright = null
+	textleft = null
+	return ..()
+
+/atom/movable/screen/read/handle_click(location, control, params)
 	. = ..()
 	destroy_read()
 	if(!usr || !usr.client)
@@ -2395,7 +2515,7 @@
 
 	animate(fill, time = duration)
 
-/atom/movable/screen/bloodpool/Click(location,control,params)
+/atom/movable/screen/bloodpool/handle_click(location,control,params)
 	var/list/modifiers = params2list(params)
 	if(modifiers["left"] && modifiers["shift"])
 		examine_ui(usr)
@@ -2427,7 +2547,7 @@
 	src.icon = icon
 	src.parent_screen = parent_screen
 
-/atom/movable/screen/bloodpool_maskpart/Click(location, control, params)
+/atom/movable/screen/bloodpool_maskpart/handle_click(location, control, params)
 	if(parent_screen)
 		return parent_screen.Click(location, control, params)
 	return FALSE

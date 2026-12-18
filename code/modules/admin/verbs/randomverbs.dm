@@ -20,7 +20,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Drop Everything") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_subtle_message(mob/M in GLOB.mob_list)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Subtle Message"
 
 	if(!ismob(M))
@@ -46,7 +46,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Subtle Message") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_mod_antag_rep(client/C in GLOB.clients, operation)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Modify Antagonist Reputation"
 
 	if(!check_rights(R_ADMIN))
@@ -92,7 +92,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Modify Antagonist Reputation") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_mod_triumphs(mob/M in GLOB.mob_list, operation)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Adjust Triumphs..."
 
 	if(!check_rights(R_ADMIN))
@@ -117,7 +117,6 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Modify Triumphs") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_mod_pq(mob/M in GLOB.mob_list, operation)
-	set category = "-Special Verbs-"
 	set name = "Adjust PQ"
 	set hidden = 1
 
@@ -144,7 +143,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Modify Player Quality") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_world_narrate()
-	set category = "-Special Verbs-"
+	set category = "Game Master.Narration"
 	set name = "Narrate - Global"
 
 	if(!check_rights(R_ADMIN))
@@ -160,7 +159,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Global Narrate") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_direct_narrate(mob/M)
-	set category = "-Special Verbs-"
+	set category = "Game Master.Narration"
 	set name = "Narrate - Direct"
 
 	if(!check_rights(R_ADMIN))
@@ -185,7 +184,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Direct Narrate") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_local_narrate(atom/A)
-	set category = "-Special Verbs-"
+	set category = "Game Master.Narration"
 	set name = "Narrate - Local"
 
 	if(!check_rights(R_ADMIN))
@@ -206,7 +205,7 @@
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Local Narrate") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_godmode(mob/M in GLOB.mob_list)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Godmode"
 	if(!check_rights(R_ADMIN))
 		return
@@ -238,6 +237,9 @@
 		if(MUTE_LOOC)
 			mute_string = "LOOC"
 			feedback_string = "LOOC"
+		if(MUTE_SLOOC)
+			mute_string = "SLOOC"
+			feedback_string = "SLOOC"
 		if(MUTE_PRAY)
 			mute_string = "pray"
 			feedback_string = "Pray"
@@ -339,7 +341,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 	if(record_found)//If they have a record we can determine a few things.
 		new_character.real_name = record_found.fields["name"]
-		new_character.gender = record_found.fields["gender"]
+		new_character.set_gender(record_found.fields["gender"])
 		new_character.age = record_found.fields["age"]
 		new_character.hardset_dna(record_found.fields["identity"], record_found.fields["enzymes"], record_found.fields["name"], record_found.fields["blood_type"], new record_found.fields["species"], record_found.fields["features"])
 	else
@@ -388,7 +390,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	return new_character
 
 /client/proc/cmd_admin_rejuvenate(mob/living/M in GLOB.mob_list)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Rejuvenate"
 
 	if(!check_rights(R_ADMIN))
@@ -409,7 +411,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Rejuvinate") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/admin_spawn_cake(mob/living/M in GLOB.mob_list)
-	set category = "-GameMaster-"
+	set category = "Game Master.Misc"
 	set name = "Give Cake Slice"
 
 	if(!check_rights(R_ADMIN))
@@ -452,7 +454,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Give Cake Slice") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_create_centcom_report()
-	set category = "-Server-"
+	set category = "Server"
 	set name = "Create Command Report"
 
 	if(!check_rights(R_ADMIN))
@@ -474,7 +476,6 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Create Command Report") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_change_command_name()
-	set category = "-Special Verbs-"
 	set name = "Change Command Name"
 	set hidden = 1 // May have uses?
 
@@ -489,8 +490,8 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	log_admin("[key_name(src)] has changed the Central Command name to: [input]")
 
 /client/proc/cmd_admin_delete(atom/A as obj|mob|turf in world)
-	set category = "-GameMaster-"
-	set name = "Delete..."
+	set category = "Game Master.Misc"
+	set name = "Delete"
 
 	if(!check_rights(R_SPAWN|R_DEBUG))
 		return
@@ -498,7 +499,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	admin_delete(A)
 
 /client/proc/cmd_admin_list_open_jobs()
-	set category = "-Server-"
+	set category = "Server"
 	set name = "Manage Job Slots"
 
 	if(!check_rights(R_DEBUG))
@@ -507,7 +508,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Manage Job Slots") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/cmd_admin_explosion(atom/O as obj|mob|turf in world)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Explosion"
 
 	if(!check_rights(R_ADMIN))
@@ -543,7 +544,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		return
 
 /client/proc/cmd_admin_emp(atom/O as obj|mob|turf in world)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "EM Pulse"
 
 	if(!check_rights(R_ADMIN))
@@ -568,7 +569,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		return
 
 /client/proc/cmd_admin_gib(mob/M in GLOB.mob_list)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Gib..."
 
 	if(!check_rights(R_ADMIN))
@@ -595,7 +596,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 /client/proc/cmd_admin_gib_self()
 	set name = "Gibself"
-	set category = "-GameMaster-"
+	set category = "Game Master.Misc"
 
 	var/confirm = alert(src, "You sure?", "Confirm", "Yes", "No")
 	if(confirm == "Yes")
@@ -605,7 +606,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		mob.gib(1, 1, 1)
 
 /client/proc/cmd_admin_check_contents(mob/living/M in GLOB.mob_list)
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Check Contents"
 
 	var/list/L = M.get_contents()
@@ -614,7 +615,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Check Contents") //If you are copy-pasting this, ensure the 2nd parameter is unique to the new proc!
 
 /client/proc/toggle_view_range()
-	set category = "-Special Verbs-"
+	set category = "Admin.Special"
 	set name = "Change View Range"
 	set desc = ""
 
@@ -631,7 +632,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 
 /client/proc/toggle_random_events()
-	set category = "-Server-"
+	set category = "Server"
 	set name = "Toggle random events on/off"
 	set desc = ""
 	var/new_are = !CONFIG_GET(flag/allow_random_events)
@@ -646,7 +647,6 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 
 /client/proc/toggle_combo_hud()
-	set category = "-Admin-"
 	set name = "Toggle Combo HUD"
 	set desc = ""
 	set hidden = 1 // If somebody loves this, I'm sorry, you can unhide it
@@ -679,7 +679,6 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 
 /client/proc/run_weather()
-	set category = "-GameMaster-"
 	set name = "Run Weather"
 	set desc = ""
 	set hidden = 1 //Replaced by particle weather
@@ -703,7 +702,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Run Weather")
 
 /client/proc/show_tip()
-	set category = "-Admin-"
+	set category = "Admin.Admin"
 	set name = "Show Tip"
 	set desc = "Sends a tip (that you specify) to all players. After all \
 		you're the experienced player here."
@@ -730,7 +729,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	SSblackbox.record_feedback("tally", "admin_verb", 1, "Show Tip")
 
 /client/proc/toggle_hub()
-	set category = "-Server-"
+	set category = "Server"
 	set name = "Toggle Hub"
 
 	world.update_hub_visibility(!GLOB.hub_visibility)
@@ -744,7 +743,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 
 /client/proc/smite(mob/living/target as mob)
 	set name = "Smite"
-	set category = "-GameMaster-"
+	set category = "Game Master.Misc"
 	if(!check_rights(R_ADMIN) || !check_rights(R_FUN))
 		return
 	var/static/list/punishment_list = list(
@@ -845,8 +844,8 @@ Traitors and the like can also be revived with the previous role mostly intact.
 				return
 			var/mob/living/carbon/human/humie = target
 			playsound(humie, 'sound/villain/dreamer_win.ogg', 100, FALSE, -1)
-			humie.gender = MALE
-			humie.skin_tone = "ffe0d1"
+			humie.set_gender(MALE)
+			humie.set_skin_tone("ffe0d1")
 			humie.hair_color = "999999"
 			humie.hairstyle = "Plain Long"
 			humie.facial_hair_color = "999999"
@@ -884,7 +883,7 @@ Traitors and the like can also be revived with the previous role mostly intact.
 	log_admin("[key_name(usr)] punished [key_name(whom)] with [punishment].")
 
 /client/proc/cmd_admin_check_player_exp()	//Allows admins to determine who the newer players are.
-	set category = "-Server-"
+	set category = "Server"
 	set name = "Player Playtime"
 	if(!check_rights(R_ADMIN))
 		return
@@ -939,45 +938,53 @@ Traitors and the like can also be revived with the previous role mostly intact.
 		message_admins("[key_name_admin(usr)] has [newstate ? "activated" : "deactivated"] job exp exempt status on [key_name_admin(C)]")
 		log_admin("[key_name(usr)] has [newstate ? "activated" : "deactivated"] job exp exempt status on [key_name(C)]")
 
-/// Allow admin to add or remove traits of datum
+/// Every trait in the game listed as a checkbox, checked ones being the traits the datum ends up with
 /datum/admins/proc/modify_traits(datum/D)
 	if(!D)
 		return
 
-	var/add_or_remove = input("Remove/Add?", "Trait Remove/Add") as null|anything in list("Add","Remove")
-	if(!add_or_remove)
+	var/list/items = list()
+	var/list/descriptions = list()
+	var/list/checked = list()
+	for(var/define_name in GLOB.all_traits)
+		var/trait = GLOB.all_traits[define_name]
+		items += trait
+		descriptions[trait] = trait_menu_description(trait, define_name)
+		if(HAS_TRAIT(D, trait))
+			checked += trait
+	//traits it already has that aren't listed in all_traits, so they can still be taken away
+	for(var/trait in D.status_traits)
+		if(trait in items)
+			continue
+		items += trait
+		descriptions[trait] = "Unlisted trait."
+		checked += trait
+	items = sortList(checked) + sortList(items - checked) //what it already has goes on top
+
+	var/list/chosen = tgui_input_checkboxes(usr, "Checked traits are the ones [D] will end up with.", "Modify Traits of [D]", items, min_checked = 0, max_checked = length(items), default_checked = checked, descriptions = descriptions, strict_modern = TRUE, window_width = 600, window_height = 700)
+	if(isnull(chosen) || QDELETED(D))
 		return
-	var/list/availible_traits = list()
 
-	switch(add_or_remove)
-		if("Add")
-			for(var/key in GLOB.traits_by_type)
-				if(istype(D,key))
-					availible_traits += GLOB.traits_by_type[key]
-		if("Remove")
-			if(!GLOB.trait_name_map)
-				GLOB.trait_name_map = generate_trait_name_map()
-			for(var/trait in D.status_traits)
-				var/name = GLOB.trait_name_map[trait] || trait
-				availible_traits[name] = trait
-
-	var/chosen_trait = input("Select trait to modify", "Trait") as null|anything in sortList(availible_traits)
-	if(!chosen_trait)
+	var/list/added = chosen - checked
+	var/list/removed = checked - chosen
+	if(!length(added) && !length(removed))
 		return
 
-	var/source = TRAIT_GENERIC
-	switch(add_or_remove)
-		if("Add") //Not doing source choosing here intentionally to make this bit faster to use, you can always vv it.
-			ADD_TRAIT(D,chosen_trait,source)
-		if("Remove")
-			var/specific = input("All or specific source ?", "Trait Remove/Add") as null|anything in list("All","Specific")
-			if(!specific)
-				return
-			switch(specific)
-				if("All")
-					source = null
-				if("Specific")
-					source = input("Source to be removed","Trait Remove/Add") as null|anything in sortList(D.status_traits[chosen_trait])
-					if(!source)
-						return
-			REMOVE_TRAIT(D,chosen_trait,source)
+	for(var/trait in added) //Not doing source choosing here intentionally to make this bit faster to use, you can always vv it.
+		ADD_TRAIT(D, trait, "adminbus")
+	for(var/trait in removed)
+		var/list/sources = D.status_traits?[trait]
+		if(!sources)
+			continue
+		for(var/source in sources.Copy()) //one at a time, REMOVE_TRAIT skips entries if it cuts several at once
+			REMOVE_TRAIT(D, trait, source)
+
+	log_admin("[key_name(usr)] modified the traits of [D] ([D.type]): added [english_list(added)], removed [english_list(removed)]")
+	message_admins("[key_name_admin(usr)] modified the traits of [D] ([D.type]): added [english_list(added)], removed [english_list(removed)]")
+
+/// "TRAIT_DEFINE - what the trait does", for the trait modification menu
+/proc/trait_menu_description(trait, define_name)
+	var/description = GLOB.roguetraits[trait]
+	if(!description)
+		return define_name
+	return "[define_name] - [GLOB.html_tags.Replace(description, "")]"

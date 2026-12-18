@@ -9,6 +9,7 @@
 	outfit = /datum/outfit/job/roguetown/adventurer/dnomad
 	subclass_languages = list(/datum/language/celestial)
 	cmode_music = 'sound/music/horror.ogg'
+	category_tags = list(CTAG_ADVENTURER, CTAG_COURTAGENT)
 	traits_applied = list(TRAIT_STEELHEARTED, TRAIT_DECEIVING_MEEKNESS)
 	subclass_stats = list(//Stats handled by loadout, beyond these two.
 		STATKEY_CON = 1,
@@ -73,7 +74,7 @@
 				H.change_stat(STATKEY_SPD, 1)//As above, 6 stats total.
 				H.adjust_skillrank_up_to(/datum/skill/combat/polearms, 4, TRUE)
 				H.adjust_skillrank_up_to(/datum/skill/magic/holy, 3, TRUE)
-				r_hand = /obj/item/rogueweapon/woodstaff/quarterstaff/iron
+				r_hand = /obj/item/rogueweapon/spear
 				backl = /obj/item/storage/backpack/rogue/satchel
 				backr = /obj/item/rogueweapon/scabbard/gwstrap
 				if(H.patron?.type == /datum/patron/inhumen/zizo)

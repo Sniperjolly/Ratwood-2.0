@@ -4,6 +4,7 @@
 /datum/species/lupian
 	name = "Lupian"
 	id = "lupian"
+	race_groups = list("Beastvolk")
 	desc = "<b>Lupian</b><br>\
 	Lupians are the sons and daughters of Noc. They are a volf-like people hailing from the Northern Regions of the world. \
 	They are resilient, cunning and fight ready creachures capable of surviving the north thanks to their rugged pelts, \
@@ -99,6 +100,8 @@
 		/datum/customizer/organ/penis/anthro,
 		/datum/customizer/organ/breasts/animal,
 		/datum/customizer/organ/vagina/animal,
+		/datum/customizer/bodypart_feature/pubes/furry,
+		/datum/customizer/bodypart_feature/pits/furry,
 	)
 	body_marking_sets = list(
 		/datum/body_marking_set/none,
@@ -111,6 +114,9 @@
 	body_markings = list(
 		/datum/body_marking/flushed_cheeks,
 		/datum/body_marking/eyeliner,
+		/datum/body_marking/tall_eyes,
+		/datum/body_marking/outer_tall_eyes,
+		/datum/body_marking/blank_face,
 		/datum/body_marking/wolf,
 		/datum/body_marking/plain,
 		/datum/body_marking/belly,

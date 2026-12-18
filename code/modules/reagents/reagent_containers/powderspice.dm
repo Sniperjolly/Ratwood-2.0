@@ -85,12 +85,12 @@
 	if(thrownthing.target_zone != BODY_ZONE_PRECISE_NOSE)
 		return
 	if(iscarbon(hit_atom))
-		var/mob/living/carbon/C = hit_atom
-		if(canconsume(C, silent = TRUE))
+		var/mob/living/carbon/hit_carbon = hit_atom
+		if(canconsume(hit_carbon, silent = TRUE))
 			if(reagents.total_volume)
-				playsound(C, 'sound/items/sniff.ogg', 100, FALSE)
+				playsound(hit_carbon, 'sound/items/sniff.ogg', 100, FALSE)
 				record_round_statistic(STATS_DRUGS_SNORTED)
-				reagents.trans_to(C, 1, transfered_by = thrownthing.thrower, method = "swallow")
+				reagents.trans_to(hit_carbon, 1, transfered_by = thrownthing.get_thrower(), method = "swallow")
 	qdel(src)
 
 /obj/item/reagent_containers/powder/attack(mob/M, mob/user, def_zone)
@@ -100,21 +100,25 @@
 		M.visible_message(span_notice("[user] sniffs [src]."))
 	else
 		if(iscarbon(M))
-			var/mob/living/carbon/C = M
-			var/obj/item/bodypart/CH = C.get_bodypart(BODY_ZONE_HEAD)
+			var/mob/living/carbon/carbon_mob = M
+			var/obj/item/bodypart/CH = carbon_mob.get_bodypart(BODY_ZONE_HEAD)
 			if(!CH)
-				to_chat(user, span_warning("[C.p_theyre(TRUE)] missing something."))
-			if(!C.can_smell())
-				to_chat(user, span_warning("[C.p_theyre(TRUE)] has no nose!"))
-			
-			user.visible_message(span_danger("[user] attempts to force [C] to inhale [src]."), \
-								span_danger("I attempt to force [C] to inhale [src]!"))
-		
-			if(C.cmode)
-				if(!CH.grabbedby)
-					to_chat(user, span_info("[C.p_they(TRUE)] steals [C.p_their()] face from it."))
+				to_chat(user, span_warning("[carbon_mob.p_theyre(TRUE)] missing something."))
+			if(HAS_TRAIT(carbon_mob, TRAIT_MISSING_NOSE))
+				to_chat(user, span_warning("[carbon_mob.p_theyre(TRUE)] has no nose!"))
+			for(var/obj/item/clothing/CL in carbon_mob.get_equipped_items())
+				if(CL.body_parts_covered & NOSE)
+					to_chat(user, span_warning("[carbon_mob.p_theyre(TRUE)] has something covering [carbon_mob.p_their()] nose."))
 					return FALSE
-			if(!do_mob(user, M, 10))
+			
+			user.visible_message(span_danger("[user] attempts to force [carbon_mob] to inhale [src]."), \
+								span_danger("I attempt to force [carbon_mob] to inhale [src]!"))
+		
+			if(carbon_mob.cmode)
+				if(!CH.grabbedby)
+					to_chat(user, span_info("[carbon_mob.p_they(TRUE)] steals [carbon_mob.p_their()] face from it."))
+					return FALSE
+			if(!do_mob(user, M, 5 SECONDS))
 				return FALSE
 
 	playsound(M, 'sound/items/sniff.ogg', 100, FALSE)
@@ -261,6 +265,18 @@
 	M.playsound_local(M, 'sound/misc/heroin_rush.ogg', 100, FALSE)
 	M.visible_message(span_warning("Blood runs from [M]'s nose."))
 
+/datum/reagent/allspice
+	name = "allspice"
+	description = "A blend of toasted spices, temptingly aromatic to the senses." 
+	color = "#CE8C33"
+	overdose_threshold = 0
+	metabolization_rate = 1
+	taste_description = "fragrant spiciness"
+
+/datum/reagent/allspice/on_mob_life(mob/living/carbon/M)
+	M.apply_status_effect(/datum/status_effect/buff/greatmealbuff)
+	return ..()
+
 /obj/item/reagent_containers/powder/moondust
 	name = "moondust"
 	desc = "a mound of iridescent white powder with an acrid, potent scent that numbs your nostrils"
@@ -286,7 +302,7 @@
 	. = 1
 
 /datum/reagent/moondust/on_mob_metabolize(mob/living/M)
-	M.flash_fullscreen("whiteflash")
+	M.fullscreen_redflash("whiteflash")
 	animate(M.client, pixel_y = 1, time = 1, loop = -1, flags = ANIMATION_RELATIVE)
 	animate(pixel_y = -1, time = 1, flags = ANIMATION_RELATIVE)
 
@@ -296,12 +312,13 @@
 /datum/reagent/moondust/on_mob_life(mob/living/carbon/M)
 	narcolepsy_drug_up(M)
 	if(M.reagents.has_reagent(/datum/reagent/moondust_purest))
-		M.Sleeping(40, 0)
+		if(!HAS_TRAIT(M, TRAIT_CRACKHEAD))
+			M.Sleeping(40, 0)
 	if(M.has_flaw(/datum/charflaw/addiction/junkie))
 		M.sate_addiction(/datum/charflaw/addiction/junkie)
 	M.apply_status_effect(/datum/status_effect/buff/moondust)
 	if(prob(10))
-		M.flash_fullscreen("whiteflash")
+		M.fullscreen_redflash("whiteflash")
 	..()
 
 /datum/reagent/moondust/overdose_start(mob/living/M)
@@ -334,7 +351,7 @@
 
 /datum/reagent/moondust_purest/on_mob_metabolize(mob/living/M)
 	M.playsound_local(M, 'sound/ravein/small/hello_my_friend.ogg', 100, FALSE)
-	M.flash_fullscreen("whiteflash")
+	M.fullscreen_redflash("whiteflash")
 	animate(M.client, pixel_y = 1, time = 1, loop = -1, flags = ANIMATION_RELATIVE)
 	animate(pixel_y = -1, time = 1, flags = ANIMATION_RELATIVE)
 
@@ -350,7 +367,7 @@
 		M.sate_addiction(/datum/charflaw/addiction/junkie)
 	M.apply_status_effect(/datum/status_effect/buff/moondust_purest)
 	if(prob(20))
-		M.flash_fullscreen("whiteflash")
+		M.fullscreen_redflash("whiteflash")
 	..()
 
 /datum/reagent/moondust_purest/overdose_start(mob/living/M)
@@ -381,7 +398,7 @@
 	..()
 	L.add_movespeed_modifier(type, update=TRUE, priority=100, multiplicative_slowdown=-0.5, blacklisted_movetypes=(FLYING|FLOATING))
 	L.playsound_local(L, 'sound/ravein/small/hello_my_friend.ogg', 100, FALSE)
-	L.flash_fullscreen("whiteflash")
+	L.fullscreen_redflash("whiteflash")
 	animate(L.client, pixel_y = 1, time = 1, loop = -1, flags = ANIMATION_RELATIVE)
 	animate(pixel_y = -1, time = 1, flags = ANIMATION_RELATIVE)
 
@@ -412,7 +429,7 @@
 		M.sate_addiction(/datum/charflaw/addiction/junkie)
 	M.apply_status_effect(/datum/status_effect/buff/starsugar)
 	if(prob(20))
-		M.flash_fullscreen("whiteflash")
+		M.fullscreen_redflash("whiteflash")
 	..()
 	..()
 	. = 1
@@ -511,13 +528,18 @@
 	name = "sleep powder"
 	description = ""
 	color = "#ddd3df" // rgb: 96, 165, 132
-	metabolization_rate = 1
+	metabolization_rate = 0.20
 
-// TO DO: eventually rewrite drowsyness code to do this instead then it can be expanded
-// The reason why I haven't is because vampire lords have some special code for drowsyness I'll ave to get to...
-/datum/reagent/sleep_powder/on_mob_metabolize(mob/living/carbon/M)
-	M.apply_status_effect(/datum/status_effect/debuff/knockout)
-	..()
+/datum/reagent/sleep_powder/on_mob_life(mob/living/carbon/M)
+	if(!HAS_TRAIT(M,TRAIT_INFINITE_STAMINA))
+		M.energy_add(-10) //a quarter of the power of weak stamina poison
+	if(prob(20))
+		to_chat(M, span_danger("I feel like i'm going to pass out!"))
+	if(M.health > 80)
+		M.adjustToxLoss(1*REM, 0)
+	if(current_cycle >= 22)
+		M.Sleeping(40, 0)
+	return ..()
 
 
 /obj/item/reagent_containers/powder/sleep_powder

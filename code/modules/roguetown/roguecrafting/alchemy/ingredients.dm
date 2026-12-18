@@ -68,8 +68,8 @@
 	name = "viscera"
 	icon_state = "viscera"
 	major_pot = /datum/alch_cauldron_recipe/big_health_potion
-	med_pot = /datum/alch_cauldron_recipe/health_potion
-	minor_pot = /datum/alch_cauldron_recipe/antidote
+	med_pot = /datum/alch_cauldron_recipe/deadite_rot
+	minor_pot = /datum/alch_cauldron_recipe/health_potion
 
 /obj/item/alch/waterdust
 	name = "water essentia"
@@ -137,13 +137,15 @@
 	. = ..()
 	. += span_info("It has [charges] charge\s remaining.")
 
-/obj/item/alch/bloomstone/Destroy()
+/obj/item/alch/bloomstone/Destroy(force=FALSE)
+	if(force)
+		charges = 0
 	remove_filter("bloomstone_glow")
 	charges--
 	if(charges > 0)
 		// Stone survives this use; re-apply glow and stay alive.
 		add_filter("bloomstone_glow", 2, list("type" = "outline", "color" = "#73c47a", "alpha" = 95, "size" = 1))
-		return QDEL_HINT_LETMELIVE
+		return QDEL_HINT_LETMELIVE // <---- DO NOT EVER EVER EVER EVER EVER EVER EVER EVER EVER DO THIS
 	// All charges spent — shatter into stone dust.
 	new /obj/item/alch/stonedust(get_turf(src))
 	if(loc && isliving(loc))
@@ -162,16 +164,16 @@
 	name = "coal dust"
 	icon_state = "coaldust"
 	major_pot = /datum/alch_cauldron_recipe/antidote
-	med_pot = /datum/alch_cauldron_recipe/end_potion
+	med_pot = /datum/alch_cauldron_recipe/deadite_rot
 	minor_pot = /datum/alch_cauldron_recipe/str_potion
 
 /obj/item/alch/stonedust
 	name = "stone dust"
 	desc = "Finely ground mineral dust used for glass clay refinement."
 	icon_state = "coaldust"
-	major_pot = null
-	med_pot = null
-	minor_pot = null
+	major_pot = /datum/alch_cauldron_recipe/antidote
+	med_pot = /datum/alch_cauldron_recipe/end_potion
+	minor_pot = /datum/alch_cauldron_recipe/stam_poison
 
 /obj/item/alch/silverdust
 	name = "silver dust"
@@ -312,7 +314,7 @@
 	if(p_input)
 		user.pronouns = p_input
 	if(alert("Do you wish to change your frame?", "Body Type", "Yes", "No") == "Yes")
-		user.gender = "male" ? "female" : "male"
+		user.set_gender(user.gender == MALE ? FEMALE : MALE)
 
 	if(!do_after(user, 5 SECONDS))
 		return
@@ -374,7 +376,7 @@
 
 	major_pot = /datum/alch_cauldron_recipe/doompoison
 	med_pot = /datum/alch_cauldron_recipe/berrypoison
-	minor_pot = /datum/alch_cauldron_recipe/stam_poison
+	minor_pot = /datum/alch_cauldron_recipe/deadite_rot
 
 /obj/item/alch/matricaria
 	name = "matricaria"
@@ -519,6 +521,67 @@
 	else
 		icon_state = "rosa"
 		user.update_icon()
+
+/obj/item/alch/azurosa
+	name = "azurosa"
+	icon_state = "azurosa"
+	item_state = "azurosa"
+	desc = "A rosa of deep blue. Gardeners swear it was once red, before it wept for the sea."
+	icon = 'icons/roguetown/misc/alchemy.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/head_items.dmi'
+	slot_flags = ITEM_SLOT_HEAD|ITEM_SLOT_MASK|ITEM_SLOT_MOUTH
+	body_parts_covered = NONE
+	w_class = WEIGHT_CLASS_TINY
+	spitoutmouth = FALSE
+	muteinmouth = FALSE
+	alternate_worn_layer  = 8.9 //On top of helmet
+	mill_result = /obj/item/reagent_containers/food/snacks/grown/rogue/rosa_petals/azurosa
+	major_pot = /datum/alch_cauldron_recipe/mana_potion
+	med_pot = /datum/alch_cauldron_recipe/lck_potion
+	minor_pot = /datum/alch_cauldron_recipe/aphrodisiac
+
+/// Swaps to the mouth sprite when held in the teeth.
+/obj/item/alch/azurosa/equipped(mob/living/carbon/human/user, slot)
+	. = ..()
+	if(slot == SLOT_MOUTH)
+		icon_state = "azurosa_mouth"
+		user.update_inv_mouth()
+	else
+		icon_state = "azurosa"
+		user.update_icon()
+
+/obj/item/alch/azalea
+	name = "blue azalea"
+	icon_state = "azalea_blue"
+	item_state = "azalea_blue"
+	desc = "A bright flower that grows in thick clusters. It is often tucked behind the ear, or worn over the eye by the bold."
+	icon = 'icons/roguetown/misc/alchemy.dmi'
+	mob_overlay_icon = 'icons/roguetown/clothing/onmob/head_items.dmi'
+	slot_flags = ITEM_SLOT_HEAD|ITEM_SLOT_MASK
+	body_parts_covered = NONE
+	w_class = WEIGHT_CLASS_TINY
+	alternate_worn_layer  = 8.9 //On top of helmet
+	major_pot = /datum/alch_cauldron_recipe/end_potion
+	med_pot = /datum/alch_cauldron_recipe/spd_potion
+	minor_pot = /datum/alch_cauldron_recipe/antidote
+
+/// Swaps to the over-the-eye sprite when worn in the mask slot, like an eyepatch.
+/obj/item/alch/azalea/equipped(mob/living/carbon/human/user, slot)
+	. = ..()
+	if(slot == SLOT_WEAR_MASK)
+		icon_state = "[initial(icon_state)]_eye"
+		user.update_inv_wear_mask()
+	else
+		icon_state = initial(icon_state)
+		user.update_icon()
+
+/obj/item/alch/azalea/pink
+	name = "pink azalea"
+	icon_state = "azalea_pink"
+	item_state = "azalea_pink"
+	major_pot = /datum/alch_cauldron_recipe/aphrodisiac
+	med_pot = /datum/alch_cauldron_recipe/health_potion
+	minor_pot = /datum/alch_cauldron_recipe/spd_potion
 
 //dust mix crafting
 /datum/crafting_recipe/roguetown/alch/feaudust
